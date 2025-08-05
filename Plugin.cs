@@ -118,214 +118,6 @@ namespace DangerZonePlugin
             Utilities.SetStateChanged(laser, "CBeam", "m_vecEndPos");
         }
 
-
-        public void PlayerBuy(CCSPlayerController controller, string ArgString)
-        {
-
-            if (controller == null) return;
-
-            DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-            if (dzPlayer == null)
-            {
-                dzPlayer = new(controller);
-                players.Add(dzPlayer);
-            }
-            //if (freezeMsg.CompareTo(DateTime.Now) < 0 && !DEBUG)
-            //{
-            //    controller.PrintToChat("Cannot buy right now.");
-
-            //    return;
-            //}
-
-            DZPlayer.DZItems item = DZPlayer.DZItems.None;
-            string[] args = ArgString.ToLower().Split(" ");
-
-            foreach (string arg in args)
-            {
-
-                string itemName = "";
-                int moneyNeeded = 1300;
-
-                CCSPlayer_ItemServices services = new CCSPlayer_ItemServices(controller.PlayerPawn.Value!.ItemServices!.Handle);
-
-                bool hasExoJump = dzPlayer.Items.HasFlag(DZPlayer.DZItems.ExoJump);
-                bool hasParachute = dzPlayer.Items.HasFlag(DZPlayer.DZItems.Parachute);
-
-                if (arg == "1")
-                {
-                    var mobilityPackagePrice = 600; // 2 bumpmines
-                    if (!hasExoJump) mobilityPackagePrice += 1300;
-                    if (!hasParachute) mobilityPackagePrice += 1700;
-                    moneyNeeded = mobilityPackagePrice;
-                    itemName = "MobilityPackage";
-                    item = DZPlayer.DZItems.Other;
-
-                }
-                else if (arg == "2")
-                {
-                    item = DZPlayer.DZItems.Drone;
-                    dzPlayer.droneHealth = 100;
-                    itemName = item.ToString();
-                    moneyNeeded = 1900;
-
-                }
-                else if (arg == "exojump")
-                {
-                    item = DZPlayer.DZItems.ExoJump;
-                    itemName = item.ToString();
-                    moneyNeeded = 1300;
-                }
-                else if (arg == "parachute")
-                {
-                    item = DZPlayer.DZItems.Parachute;
-                    itemName = item.ToString();
-                    moneyNeeded = 1700;
-                }
-                else if (arg == "armor" || arg == "3")
-                {
-                    item = DZPlayer.DZItems.Other;
-                    itemName = "Armor";
-                    moneyNeeded = 650;
-
-                    if (controller.PawnArmor == 100)
-                    {
-                        item = DZPlayer.DZItems.Other;
-                        itemName = "Helmet";
-                        moneyNeeded = 350;
-                        if (services.HasHelmet)
-                        {
-                            continue;
-                        }
-                    }
-                }
-                else if (arg == "healthshot" || arg == "4")
-                {
-                    item = DZPlayer.DZItems.Other;
-                    itemName = "Healthshot";
-                    moneyNeeded = 500;
-                }
-                else if (arg == "bumpmine")
-                {
-                    item = DZPlayer.DZItems.Other;
-                    itemName = "Bumpmine";
-                    moneyNeeded = 500;
-                }
-                else if (arg == "taser" || arg == "6")
-                {
-                    item = DZPlayer.DZItems.Other;
-                    itemName = "Taser";
-                    moneyNeeded = 200;
-
-                } /*else if(arg == "smoke" || arg == "7")
-                {
-
-                    item = DZPlayer.DZItems.Other;
-                    itemName = "Smoke";
-                    moneyNeeded = 300;
-                }*/
-                /*else if (arg == "weapons" || arg == "6")
-                {
-                    item = DZPlayer.DZItems.Other;
-                    itemName = "Weapons";
-                    moneyNeeded = 2700;
-                }*/
-
-                if (item != DZPlayer.DZItems.Other && dzPlayer.Items.HasFlag(item)) continue;
-
-                if (controller.InGameMoneyServices!.Account < moneyNeeded && !DEBUG)
-                {
-                    controller.PrintToChat("Not enough money to buy " + itemName);
-                    continue;
-                }
-
-                if (!DEBUG)
-                {
-                    controller.InGameMoneyServices.Account -= moneyNeeded;
-                    Utilities.SetStateChanged(controller, "CCSPlayerController", "m_pInGameMoneyServices");
-                    UpdPlayerMoney(dzPlayer, controller.InGameMoneyServices.Account);
-                }
-
-                if (item != DZPlayer.DZItems.Other) dzPlayer.Items |= item;
-                else
-                {
-                    switch (itemName.ToLower())
-                    {
-                        case "mobilitypackage":
-                            controller.GiveNamedItem(CsItem.Flashbang);
-                            controller.GiveNamedItem(CsItem.Flashbang);
-                            dzPlayer.Items |= DZPlayer.DZItems.ExoJump | DZPlayer.DZItems.Parachute;
-                            break;
-                        case "armor":
-
-                            controller.PlayerPawn.Value.ArmorValue = 100;
-                            Utilities.SetStateChanged(controller.PlayerPawn.Value, "CCSPlayerPawn", "m_ArmorValue");
-                            break;
-                        case "helmet":
-                            services.HasHelmet = true;
-                            Utilities.SetStateChanged(controller.PlayerPawn.Value, "CBasePlayerPawn", "m_pItemServices");
-                            break;
-                        case "healthshot":
-                            controller.GiveNamedItem(CsItem.Healthshot);
-                            break;
-                        case "smoke":
-                            controller.GiveNamedItem(CsItem.Smoke);
-                            break;
-                        case "taser":
-                            controller.GiveNamedItem(CsItem.Zeus);
-                            break;
-                        case "bumpmine":
-                            controller.GiveNamedItem(CsItem.Flashbang);
-                            break;
-                        case "weapons":
-                            CsItem randomItem;
-                            int random = Random.Shared.Next(0, 9);
-                            switch (random)
-                            {
-                                case 0: // ak47
-                                    randomItem = CsItem.AK47;
-                                    break;
-                                case 1: // m4a4
-                                    randomItem = CsItem.M4A4;
-                                    break;
-                                case 2: // m4a1
-                                    randomItem = CsItem.M4A1S;
-                                    break;
-                                case 3: // p90
-                                    randomItem = CsItem.P90;
-                                    break;
-                                case 4: // mp9
-                                    randomItem = CsItem.MP9;
-                                    break;
-                                case 5: // mp7
-                                    randomItem = CsItem.MP7;
-                                    break;
-                                case 6: // negev
-                                    randomItem = CsItem.Negev;
-                                    break;
-                                case 7: // ssg
-                                    randomItem = CsItem.SSG08;
-                                    break;
-                                case 8: // awp
-                                    randomItem = CsItem.AWP;
-                                    break;
-                                default:
-                                    randomItem = CsItem.AWP;
-                                    break;
-                            }
-                            controller.GiveNamedItem(randomItem);
-                            break;
-                        default:
-                            controller.PrintToChat("unknown item");
-                            break;
-
-
-                    }
-                }
-                controller.PrintToChat("Bought " + itemName);
-            }
-        }
-
         void PlaySound(string sound, Vector pos)
         {
             return;/*
@@ -342,70 +134,6 @@ namespace DangerZonePlugin
             });*/
         }
 
-
-
-        public void DZ_Select(DZPlayer dzPlayer)
-        {
-            if (dzPlayer.perkGetTime.CompareTo(DateTime.Now) >= 0)
-            {
-                return;
-            }
-            if (dzPlayer.tabletMenuID != 0 && dzPlayer.buyID == 0)
-            {
-                if (dzPlayer.tabletMenuID == 3 && dzPlayer.Player.IsValid && dzPlayer.Player.PlayerPawn.IsValid)
-                {
-                    SetCameraTarget(dzPlayer.Player);
-                    dzPlayer.Player.PlayerPawn.Value!.MoveType = MoveType_t.MOVETYPE_WALK;
-                    dzPlayer.Player.PlayerPawn.Value.ActualMoveType = MoveType_t.MOVETYPE_WALK;
-                    Utilities.SetStateChanged(dzPlayer.Player.PlayerPawn.Value, "CBaseEntity", "m_MoveType");
-
-                    dzPlayer.targetsDrone = false;
-                }
-                dzPlayer.buyID = 0;
-                dzPlayer.tabletMenuID = 0;
-                return;
-            }
-            switch (dzPlayer.tabletMenuID)
-            {
-                case 0:
-                    if (dzPlayer.buyID == 0)
-                    {
-                        dzPlayer.freezeMsg = DateTime.MinValue;
-                        dzPlayer.tabletMenuID = 0;
-                        return;
-                    }
-                    if (dzPlayer.buyID == 1 && !dzPlayer.Items.HasFlag(DZPlayer.DZItems.Drone) && dzPlayer.droneHealth <= 0)
-                    {
-                        dzPlayer.Player.PrintToChat("You don't have a drone!");
-                        return;
-                    }
-                    dzPlayer.tabletMenuID = dzPlayer.buyID;
-                    dzPlayer.buyID = 0;
-
-                    break;
-                case 1:
-                    PlayerBuy(dzPlayer.Player, dzPlayer.buyID.ToString());
-                    break;
-
-                default:
-                    break;
-            }
-        }
-
-        public void DZ_Down(DZPlayer dzPlayer)
-        {
-            dzPlayer.buyID++;
-            int max = dzPlayer.tabletMenuID switch { 0 => 3, 1 => 6, 2 => 1, _ => 0 };
-            if (dzPlayer.perkGetTime.CompareTo(DateTime.Now) >= 0) max = 5;
-            if (dzPlayer.buyID > max) dzPlayer.buyID = max;
-        }
-
-        private void DZ_Up(DZPlayer dzPlayer)
-        {
-
-            dzPlayer.buyID--;
-            if (dzPlayer.buyID < 0) dzPlayer.buyID = 0;
-        }
         void SetCameraTarget(CCSPlayerController? controller, CDynamicProp? target = null)
         {
             if (controller == null || !controller.IsValid) return;
@@ -510,6 +238,7 @@ namespace DangerZonePlugin
         public override void Load(bool hotReload)
         {
             IO();
+            CreateMenus();
 
             var done = false;
             //RegisterListener<Listeners.OnMapStart>((map_name) =>
@@ -521,6 +250,7 @@ namespace DangerZonePlugin
 
                 Instance = this;
 
+                fakeents.Clear();
                 bump_mines.Clear();
                 weapon_crates.Clear();
 
@@ -773,6 +503,7 @@ namespace DangerZonePlugin
                         }
 
                     Console.WriteLine("Hi6");
+                    fakeents.Remove(weaponCrate);
                     weapon_crates.Remove(weaponCrate);
 
                 }
@@ -789,11 +520,10 @@ namespace DangerZonePlugin
 
         private void CreateBumpMineEnt(CCSPlayerController ct)
         {
-            var f = ct.GiveNamedItem<CBaseEntity>("fake_bumpmine");
+            var f = ct.GiveNamedItem<CFlashbang>("weapon_flashbang");
 
-            if (f == null || !f.IsValid) return;
-            if (ct != null && ct.IsValid && ct.PlayerPawn.IsValid) f.Teleport(ct.PlayerPawn.Value.AbsOrigin);
-            f.DispatchSpawn();
+
+
             /*Server.NextFrame(() =>
             {
                 var subclassChangeFunc = VirtualFunction.Create<nint, string, int>("55 48 89 E5 41 57 41 56 41 55 49 89 F5 41 54 49 89 FC 53 48 81 EC A8 00 00 00");
@@ -803,7 +533,6 @@ namespace DangerZonePlugin
 
         void EventHandlers()
         {
-            bool freeze = false;
 
             RegisterEventHandler<EventPlayerConnectFull>((@event, info) =>
             {
@@ -912,7 +641,7 @@ namespace DangerZonePlugin
                 player.PrintToChat($"{ChatColors.Blue}S{ChatColors.Default} - go down on {ChatColors.Gold}tablet{ChatColors.Default}");
                 player.PrintToChat($"{ChatColors.Blue}A{ChatColors.Default} - select / buy");*/
                 player.PrintToChat($"Donate to keep server running: {ChatColors.Gold}tipply.pl/@bubbleam.pl{ChatColors.Default}");
-                player.PrintToChat($"Discord: {ChatColors.Blue}discord.gg/7jG3XwytUu{ChatColors.Default} | Website:{ChatColors.Blue}http://srv.scrooge2025.pl:2060{ChatColors.Default}");
+                player.PrintToChat($"Discord: {ChatColors.Blue}discord.gg/7jG3XwytUu{ChatColors.Default} | Website:{ChatColors.Blue}{WEBSITE}{ChatColors.Default}");
                 player.PrintToChat($"Special thanks to: {ChatColors.Yellow}Aquarius, Kubixon and Vollite{ChatColors.Default}");
                 if (casual_mode) player.PrintToChat($"{ChatColors.Lime}CASUAL MODE{ChatColors.Default}");
                 if (IsWarmup || casual_mode) switch (Random.Shared.Next(0, 5))
@@ -1043,11 +772,11 @@ namespace DangerZonePlugin
             });
             RegisterEventHandler<EventRoundStart>((@event, info) =>
             {
+                fakeents.Clear();
                 bump_mines.Clear();
                 weapon_crates.Clear();
 
                 readyToSpawnBeams = true;
-                freeze = false;
                 people = Utilities.GetPlayers().FindAll((player) => player.PawnIsAlive).Count;
 
                 if (IsWarmup) Server.PrintToChatAll("Warmup");
@@ -1123,7 +852,9 @@ namespace DangerZonePlugin
                         prop.Teleport(pos);
                         prop.DispatchSpawn();
 
-                        weapon_crates.Add(new WeaponCase(prop));
+                        var wcase = new WeaponCase(prop);
+                        fakeents.Add(wcase);
+                        weapon_crates.Add(wcase);
 
                     }
 
@@ -1158,8 +889,9 @@ namespace DangerZonePlugin
 
                         prop.Teleport(new Vector(pos.Item1, pos.Item2, pos.Item3));
                         prop.DispatchSpawn();
-
-                        weapon_crates.Add(new WeaponCase(prop) { Special = true });
+                        var wcase = new WeaponCase(prop) { Special = true };
+                        fakeents.Add(wcase);
+                        weapon_crates.Add(wcase);
                     }
                 }
 
@@ -1232,7 +964,6 @@ namespace DangerZonePlugin
         void Listen()
         {
             Random smokeRNG = new Random();
-            int smokeId = 0;
             Dictionary<string, int> smokeDict = new Dictionary<string, int>();
             RegisterListener<Listeners.OnEntitySpawned>(entity =>
             {
@@ -1260,7 +991,9 @@ namespace DangerZonePlugin
                         prop.DispatchSpawn();
                         prop.Teleport(or + vel / 8, null, vel);
 
-                        bump_mines.Add(new Bumpmine(prop) { AbsVelocity = vel });
+                        var bump = new Bumpmine(prop) { AbsVelocity = vel };
+                        fakeents.Add(bump);
+                        bump_mines.Add(bump);
 
                     });
                 }

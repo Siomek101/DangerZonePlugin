@@ -126,59 +126,6 @@ namespace DangerZonePlugin
 
             });
 
-
-
-            AddCommand("dz_tablet", "Open/Close tablet menu", (controller, info) => {
-
-
-                if (controller == null) return;
-
-                DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                dzPlayer.freezeMsg = dzPlayer.freezeMsg.CompareTo(DateTime.Now) < 0 ? DateTime.Now.AddMinutes(10) : DateTime.MinValue;
-                dzPlayer.buyID = 0;
-                dzPlayer.tabletMenuID = 0;
-            });
-
-            AddCommand("dz_down", "Buy - go down", (controller, info) => {
-
-
-                if (controller == null) return;
-
-                DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                DZ_Down(dzPlayer);
-            });
-            AddCommand("dz_up", "Buy - go up", (controller, info) => {
-
-
-                if (controller == null) return;
-
-                DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                DZ_Up(dzPlayer);
-            });
-            AddCommand("dz_buy", "Buy current selection", (controller, info) => {
-
-
-                if (controller == null) return;
-
-                DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                if (dzPlayer.freezeMsg.CompareTo(DateTime.Now) < 0)
-                {
-                    dzPlayer.freezeMsg = DateTime.Now.AddMinutes(10);
-                    dzPlayer.buyID = 0;
-                    dzPlayer.tabletMenuID = 0;
-                    return;
-                }
-
-                DZ_Select(dzPlayer);
-            });
-            AddCommand("buy", "Buys", (controller, info) => {
-                PlayerBuy(controller!, info.ArgString);
-            });
-
             AddCommand("dz_buy_exojump", "Buys ExoJump", (controller, info) => {
 
                 if (!DEBUG) return;
