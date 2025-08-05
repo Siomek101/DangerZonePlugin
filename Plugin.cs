@@ -18,68 +18,7 @@ namespace DangerZonePlugin
 
     public partial class DangerZone : BasePlugin
     {
-        public static readonly bool DEBUG = false;
 
-        // Module Attrs
-        public override string ModuleName => "Danger Zone Plugin";
-        public override string ModuleAuthor => "Siomek101";
-        public override string ModuleVersion => "1.0";
-
-        // Variables
-        public static DangerZone? Instance;
-
-        private HashSet<string> Resources = new HashSet<string>();
-
-        private List<Bumpmine> bump_mines = new List<Bumpmine>();
-        private List<WeaponCase> weapon_crates = new List<WeaponCase>();
-        public List<DZPlayer> players = new();
-
-        public float dangerZoneDist = 10000;
-        int[] randomizedpos = { 0, 0 };
-        public int ReadyPeople = 0;
-
-        bool readyToSpawnBeams = true;
-        bool sv_only_knife = false;
-        bool done = false;
-        DateTime WarmupEnd = DateTime.MinValue;
-        float WarmupStartTime = -1;
-        bool casual_mode = false;
-
-        public const string EXOJUMP_IMG = "data:image/webp;base64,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cC8xLjAvIiB4bWxuczp4bXBNTT0iaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wL21tLyIgeG1sbnM6c3RFdnQ9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9zVHlwZS9SZXNvdXJjZUV2ZW50IyIgeG1wOkNyZWF0b3JUb29sPSJBZG9iZSBQaG90b3Nob3AgMjIuMCAoV2luZG93cykiIHhtcDpDcmVhdGVEYXRlPSIyMDIyLTAyLTEyVDIxOjU5OjM5WiIgeG1wOk1vZGlmeURhdGU9IjIwMjItMDItMTJUMjE6NTk6NTRaIiB4bXA6TWV0YWRhdGFEYXRlPSIyMDIyLTAyLTEyVDIxOjU5OjU0WiIgZGM6Zm9ybWF0PSJpbWFnZS9wbmciIHBob3Rvc2hvcDpDb2xvck1vZGU9IjMiIHBob3Rvc2hvcDpJQ0NQcm9maWxlPSJzUkdCIElFQzYxOTY2LTIuMSIgeG1wTU06SW5zdGFuY2VJRD0ieG1wLmlpZDpkNjFkMjcxYy02NWFhLWYxNDItYThiNS0zMmU4MWFhNzUxYzYiIHhtcE1NOkRvY3VtZW50SUQ9ImFkb2JlOmRvY2lkOnBob3Rvc2hvcDo3Mzk2NzRkMS02MTRkLTEwNGEtODhkNy1jNDg3OTljZmQ5MDYiIHhtcE1NOk9yaWdpbmFsRG9jdW1lbnRJRD0ieG1wLmRpZDplMGZkODU2MS0wYWY3LWFmNDEtYjI0YS0yMjhhZTE5NmI1MTYiPiA8eG1wTU06SGlzdG9yeT4gPHJkZjpTZXE+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJjcmVhdGVkIiBzdEV2dDppbnN0YW5jZUlEPSJ4bXAuaWlkOmUwZmQ4NTYxLTBhZjctYWY0MS1iMjRhLTIyOGFlMTk2YjUxNiIgc3RFdnQ6d2hlbj0iMjAyMi0wMi0xMlQyMTo1OTozOVoiIHN0RXZ0OnNvZnR3YXJlQWdlbnQ9IkFkb2JlIFBob3Rvc2hvcCAyMi4wIChXaW5kb3dzKSIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0iY29udmVydGVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJmcm9tIGFwcGxpY2F0aW9uL3ZuZC5hZG9iZS5waG90b3Nob3AgdG8gaW1hZ2UvcG5nIi8+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJzYXZlZCIgc3RFdnQ6aW5zdGFuY2VJRD0ieG1wLmlpZDpkNjFkMjcxYy02NWFhLWYxNDItYThiNS0zMmU4MWFhNzUxYzYiIHN0RXZ0OndoZW49IjIwMjItMDItMTJUMjE6NTk6NTRaIiBzdEV2dDpzb2Z0d2FyZUFnZW50PSJBZG9iZSBQaG90b3Nob3AgMjIuMCAoV2luZG93cykiIHN0RXZ0OmNoYW5nZWQ9Ii8iLz4gPC9yZGY6U2VxPiA8L3htcE1NOkhpc3Rvcnk+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+";
-
-        const double normal_exojump = 0.7;
-        double exojump_abc = normal_exojump;
-
-        CounterStrikeSharp.API.Modules.Timers.Timer? beamTimer;
-        CounterStrikeSharp.API.Modules.Timers.Timer? moneyTimer;
-        CounterStrikeSharp.API.Modules.Timers.Timer? updatePlayerRadarTimer;
-
-        // Variables-ish
-
-        CCSGameRules? gameRules
-        {
-            get
-            {
-                return Utilities.FindAllEntitiesByDesignerName<CCSGameRulesProxy>("cs_gamerules").First().GameRules!;
-            }
-        }
-
-        public double WarmupTime
-        {
-            get
-            {
-                return ConVar.Find("mp_warmup_pausetimer")!.GetPrimitiveValue<int>() != 0 ? 0 : WarmupEnd.Subtract(DateTime.Now).TotalSeconds;
-            }
-        }
-        public bool IsWarmup
-        {
-            get
-            {
-                return gameRules is not null && gameRules.WarmupPeriod;
-            }
-        }
-
-        public SocketIOClient.SocketIO? Socket { get => socket; set => socket = value; }
 
         // Voids
         public bool AddResource(string resourcePath)
@@ -477,20 +416,6 @@ namespace DangerZonePlugin
             Utilities.SetStateChanged(controller.PlayerPawn!.Value!, "CBasePlayerPawn", "m_pCameraServices");
         }
 
-        SocketIOClient.SocketIO? socket;
-
-        Dictionary<string, int> toBuy = new Dictionary<string, int>
-        {
-            { "cz75", 750},
-            { "deagle", 1750},
-            { "mac10", 1750},
-            { "famas", 3750},
-            { "ssg", 3750},
-            { "armor-helmet", 1000},
-            { "medishot", 500},
-            { "mobility", 2900},
-            { "drone", 3000},
-        };
 
         public async void IO()
         {
@@ -729,13 +654,6 @@ namespace DangerZonePlugin
 
                     DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                    if (dzPlayer == null)
-                    {
-                        dzPlayer = new(controller);
-
-                        players.Add(dzPlayer);
-                    }
-
                     if (!controller.PawnIsAlive) continue;
 
                     controller!.InGameMoneyServices!.Account = controller.InGameMoneyServices.Account + 200;
@@ -764,14 +682,6 @@ namespace DangerZonePlugin
 
                     DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(plCtrl, players.ToArray());
                     Console.WriteLine("Hi3");
-
-                    if (dzPlayer == null)
-                    {
-                        dzPlayer = new(plCtrl);
-
-                        players.Add(dzPlayer);
-                    }
-                    Console.WriteLine("Hi4");
 
 
                     var weaponCrate = weapon_crates.Find((a) => a != null && a.RealEntity != null && a.RealEntity.IsValid && a.RealEntity.Handle == caller.Handle);
@@ -935,12 +845,6 @@ namespace DangerZonePlugin
                     if (player == null || playerPawn == null) return HookResult.Continue;
                     DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(player, players.ToArray());
 
-                    if (dzPlayer == null)
-                    {
-                        dzPlayer = new(player);
-                        players.Add(dzPlayer);
-                    }
-
 
                 }
                 return HookResult.Continue;
@@ -952,11 +856,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(player, players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(player);
-                    players.Add(dzPlayer);
-                }
 
                 //dzPlayer.freezeMsg = DateTime.Now.Add(TimeSpan.FromSeconds(10));
                 dzPlayer.Items = DZPlayer.DZItems.None;
@@ -1138,12 +1037,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(attacker!, this.players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(attacker!);
-                    this.players.Add(dzPlayer);
-                }
-
                 dzPlayer.KilledPerson();
 
                 return HookResult.Continue;
@@ -1187,12 +1080,6 @@ namespace DangerZonePlugin
                     CCSPlayerPawn? playerPawn = player?.PlayerPawn.Value;
                     if (player == null || playerPawn == null) return HookResult.Continue;
                     DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(player, players.ToArray());
-
-                    if (dzPlayer == null)
-                    {
-                        dzPlayer = new(player);
-                        players.Add(dzPlayer);
-                    }
 
                     UpdPlayerMoney(dzPlayer, player.InGameMoneyServices!.Account);
 
@@ -1285,12 +1172,6 @@ namespace DangerZonePlugin
                 CCSPlayerPawn? playerPawn = player?.PlayerPawn.Value;
                 if (player == null || playerPawn == null) return HookResult.Continue;
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(player, players.ToArray());
-
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(player);
-                    players.Add(dzPlayer);
-                }
 
                 bool hasExoJump = dzPlayer.Items.HasFlag(DZPlayer.DZItems.ExoJump);
                 bool hasParachute = dzPlayer.Items.HasFlag(DZPlayer.DZItems.Parachute);
@@ -1385,7 +1266,6 @@ namespace DangerZonePlugin
                 }
 
             });
-            var tw = false;
 
             RegisterEventHandler<EventPlayerShoot>((ev, gei) =>
             {
@@ -1399,511 +1279,10 @@ namespace DangerZonePlugin
                 return HookResult.Continue;
             });
 
-            int tick = 0;
 
-            RegisterListener<Listeners.OnTick>(() =>
-            {
-                // garbage collect
-                for (int i = 0; i < players.Count; i++)
-                {
-                    if (players[i] == null || !players[i].IsValid)
-                    {
-                        players.RemoveAt(i);
-                        i--;
-                    }
-                }
-
-                tick++;
-                tw = !tw;
-                int alive = 0;
-                if (readyToSpawnBeams && !IsWarmup) BeamSpawn();
-
-                foreach (var item in bump_mines.FindAll((a) => a.TickEnabled))
-                {
-                    item.OnTick();
-                }
-                foreach (var item in weapon_crates.FindAll((a) => a.TickEnabled))
-                {
-                    item.OnTick();
-                }
-
-                List<CCSPlayerController> playerCtrls = Utilities.GetPlayers();
-                foreach (var plCtrl in playerCtrls)
-                {
-                    if (plCtrl == null) continue;
-
-
-                    DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(plCtrl, players.ToArray());
-
-                    if (dzPlayer == null)
-                    {
-                        dzPlayer = new(plCtrl);
-                        players.Add(dzPlayer);
-                    }
-
-                    if (dzPlayer.SocketIOConnectionCode == "" && dzPlayer.Player!.Team != CsTeam.Spectator)
-                    {
-                        dzPlayer.Player!.ChangeTeam(CsTeam.Spectator);
-                        dzPlayer.Player!.PrintToChat("Please get the Connection code first! Go to http://srv.scrooge2025.pl:2060 get the connection code, and paste it into the console.");
-                        continue;
-                    }
-                    else if (dzPlayer.Player!.Team == CsTeam.Spectator)
-                    {
-                        if (dzPlayer.SocketIOConnectionCode != "")
-                        {
-                            dzPlayer.Player!.ChangeTeam(CsTeam.Terrorist);
-                            Server.NextFrame(() =>
-                            {
-                                dzPlayer.Player!.ChangeTeam(CsTeam.CounterTerrorist);
-                                dzPlayer.Player!.Respawn();
-                            });
-                        }
-                        else
-                            continue;
-                    }
-
-                    if (dzPlayer.drone != null && dzPlayer.drone.IsValid && dzPlayer.targetsDrone && dzPlayer.droneHealth > 0)
-                    {
-                        //var diff = new Vector(plCtrl.PlayerPawn.Value!.AbsOrigin.X- dzPlayer.drone.AbsOrigin.X, plCtrl.PlayerPawn.Value!.AbsOrigin.Y - dzPlayer.drone.AbsOrigin.Y, plCtrl.PlayerPawn.Value!.AbsOrigin.Z - dzPlayer.drone.AbsOrigin.Z + 200);
-                        var ab = new Vector(dzPlayer.drone.AbsOrigin!.X, dzPlayer.drone.AbsOrigin.Y, dzPlayer.drone.AbsOrigin.Z);
-                        var vel = new Vector(0, 0, 0);
-                        //ab.Add(diff / 20);
-
-                        plCtrl.PlayerPawn.Value!.Teleport(velocity: Vector.Zero);
-
-                        if (plCtrl.Buttons.HasFlag(PlayerButtons.Forward)) vel = Util.CalculatePositionInFront(ab, plCtrl.PlayerPawn.Value!.V_angle, plCtrl.Buttons.HasFlag(PlayerButtons.Speed) ? 10 : 5, 0);
-
-                        if (plCtrl.Buttons.HasFlag(PlayerButtons.Duck)) vel.Add(new Vector(0, 0, -3));
-                        if (plCtrl.Buttons.HasFlag(PlayerButtons.Jump)) vel.Add(new Vector(0, 0, 3));
-                        ab.Add(vel);
-
-                        dzPlayer.drone.Teleport(ab, plCtrl.PlayerPawn.Value!.V_angle, vel);
-
-
-                    }
-
-                    if (tick % 3 != 0) return;
-
-                    if (tw) return;
-
-                    bool hasExoJump = dzPlayer.Items.HasFlag(DZPlayer.DZItems.ExoJump);
-                    bool hasParachute = dzPlayer.Items.HasFlag(DZPlayer.DZItems.Parachute);
-                    bool hasStartParachute = dzPlayer.Items.HasFlag(DZPlayer.DZItems.StartParachute);
-
-                    if (!plCtrl.PawnIsAlive)
-                    {
-                        dzPlayer.Items = DZPlayer.DZItems.None;
-                        dzPlayer.StartPerk = DZPlayer.DZPerks.None;
-                        continue;
-                    }
-
-                    alive++;
-
-                    CCSPlayer_ItemServices services = new CCSPlayer_ItemServices(plCtrl.PlayerPawn.Value!.ItemServices!.Handle);
-
-                    var bumpMinesRem = bump_mines.FindAll((a) => !a.IsValid || (a.IsActive && Util.CalculateDistance(a.AbsOrigin, plCtrl.PlayerPawn.Value.AbsOrigin!) < 80));
-                    foreach (var bumpMine in bumpMinesRem)
-                    {
-                        if (!bumpMine.IsValid)
-                        {
-                            continue;
-                        }
-
-                        // Fake it till you make it
-                        Vector pos = (bumpMine.AbsOrigin - new Vector(0, 0, 100));
-
-                        AddTimer(0.4f, () =>
-                        {
-                            Vector curVel = plCtrl.PlayerPawn.Value.AbsVelocity;
-                            Vector diff = plCtrl.PlayerPawn.Value.AbsOrigin! - pos;
-                            float len = diff.Length();
-                            Vector nAng = diff / len;
-                            Vector vel = curVel + nAng * 1000;
-                            plCtrl.PlayerPawn.Value.Teleport(null, null, vel);
-
-                        });
-
-                        bumpMine.RealEntity!.EmitSound("Flashbang.Explode");
-                        //PlaySound("Flashbang.Explode", bumpMine.AbsOrigin);
-
-                    }
-
-                    foreach (var bumpMine in bumpMinesRem)
-                    {
-                        bump_mines.Remove(bumpMine);
-                        AddTimer(5, () =>
-                        {
-                            if (bumpMine.IsValid) bumpMine.Remove();
-                        });
-                    }
-
-                    int buyID = dzPlayer.buyID;
-
-                    if (dzPlayer.StartPerk.HasFlag(DZPlayer.DZPerks.BonusExploreMoney))
-                    {
-                        float exploreDistance = Util.CalculateDistanceNH(plCtrl.PlayerPawn.Value.AbsOrigin!, dzPlayer.lastExplorePos);
-
-                        dzPlayer.exploreDistance += exploreDistance;
-
-                        dzPlayer.lastExplorePos = new Vector(plCtrl.PlayerPawn.Value.AbsOrigin!.X, plCtrl.PlayerPawn.Value.AbsOrigin.Y, plCtrl.PlayerPawn.Value.AbsOrigin.Z);
-
-                        if (dzPlayer.exploreDistance >= 5000)
-                        {
-
-                            plCtrl!.InGameMoneyServices!.Account += 200;
-                            Utilities.SetStateChanged(plCtrl, "CCSPlayerController", "m_pInGameMoneyServices");
-                            plCtrl.PrintToChat($"\x04+$200 \x01- Bonus for exploring");
-
-                            UpdPlayerMoney(dzPlayer, plCtrl.InGameMoneyServices.Account);
-
-                            dzPlayer.exploreDistance = 0;
-                        }
-
-                    }
-
-                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Use) || dzPlayer.perkGetTime.CompareTo(DateTime.Now) >= 0 || dzPlayer.tabletMenuID == 3)
-                    {
-                        dzPlayer.freezeMsg = DateTime.Now.AddMinutes(10);
-                        if (plCtrl.Buttons.HasFlag(PlayerButtons.Forward) && !dzPlayer.lastBtns.HasFlag(PlayerButtons.Forward))
-                        {
-                            DZ_Up(dzPlayer);
-                        }
-                        else if (plCtrl.Buttons.HasFlag(PlayerButtons.Back) && !dzPlayer.lastBtns.HasFlag(PlayerButtons.Back))
-                        {
-
-                            DZ_Down(dzPlayer);
-                        }
-                        else if (plCtrl.Buttons.HasFlag(PlayerButtons.Moveleft) && !dzPlayer.lastBtns.HasFlag(PlayerButtons.Moveleft))
-                        {
-                            DZ_Select(dzPlayer);
-                        }
-                    }
-                    else if (dzPlayer.lastBtns.HasFlag(PlayerButtons.Use))
-                    {
-
-                        dzPlayer.freezeMsg = DateTime.MinValue;
-                    }
-                    dzPlayer.lastBtns = plCtrl.Buttons;
-
-                    float distFromDZ = dangerZoneDist - Util.CalculateDistanceNH(new Vector(randomizedpos[0], randomizedpos[1], 0), plCtrl.PlayerPawn.Value.AbsOrigin!);
-                    if (distFromDZ < 0)
-                    {
-
-                        if (dzPlayer.dzDamageTime.CompareTo(DateTime.Now) < 0)
-                        {
-                            plCtrl!.PlayerPawn.Value!.Health -= 3;
-                            //PlaySound("sounds/player/player_damagebody_08.vsnd", plCtrl.PlayerPawn.Value.AbsOrigin);
-                            plCtrl.ExecuteClientCommand($"play sounds/player/player_damagebody_0{Random.Shared.Next(4, 9)}.vsnd");
-                            if (plCtrl!.PlayerPawn.Value!.Health <= 0)
-                            {
-                                plCtrl.CommitSuicide(true, true);
-                            }
-
-                            Utilities.SetStateChanged(plCtrl!.PlayerPawn.Value!, "CBaseEntity", "m_iHealth");
-                            dzPlayer.dzDamageTime = DateTime.Now.AddSeconds(0.6);
-                        }
-                    }
-
-                    string print = "";
-                    if (dzPlayer.perkGetTime.CompareTo(DateTime.Now) >= 0)
-                    {
-
-
-                        if (!casual_mode) plCtrl.PlayerPawn.Value.Teleport(dzPlayer.SpawnVec, QAngle.Zero, Vector.Zero);
-
-                        var print2 = $"Starting perk - {Math.Ceiling(dzPlayer.perkGetTime.Subtract(DateTime.Now).TotalSeconds)} (W - up, S - down)" +
-                                $"<br>{(buyID == 0 ? "> " : "")}Exojump" +
-                                $"<br>{(buyID == 1 ? "> " : "")}Parachute" +
-                                $"<br>{(buyID == 2 ? "> " : "")}Armor + Kevlar" +
-                                $"<br>{(buyID == 3 ? "> " : "")}Medi-Shot" +
-                                $"<br>{(buyID == 4 ? "> " : "")}Taser" +
-                                $"<br>{(buyID == 5 ? "> " : "")}Bonus Explore $";
-
-                        plCtrl.PrintToCenterHtml(print2);
-
-                        plCtrl!.PlayerPawn.Value!.Health = 100;
-                        Utilities.SetStateChanged(plCtrl!.PlayerPawn.Value!, "CBaseEntity", "m_iHealth");
-
-                        print = "";
-                    }
-                    else if (!dzPlayer.gotPerks)
-                    {
-
-                        dzPlayer.StartPerk = dzPlayer.buyID switch
-                        {
-                            0 => DZPlayer.DZPerks.ExoJump,
-                            1 => DZPlayer.DZPerks.Parachute,
-                            2 => DZPlayer.DZPerks.KevlarHelmet,
-                            3 => DZPlayer.DZPerks.MediShot,
-                            4 => DZPlayer.DZPerks.Zeus,
-                            5 => DZPlayer.DZPerks.BonusExploreMoney,
-                            _ => DZPlayer.DZPerks.ExoJump
-                        };
-                        switch (dzPlayer.buyID)
-                        {
-                            case 0:
-                                dzPlayer.Items |= DZPlayer.DZItems.ExoJump;
-                                break;
-                            case 1:
-                                dzPlayer.Items |= DZPlayer.DZItems.Parachute;
-                                break;
-                            case 2:
-                                plCtrl.PlayerPawn.Value.ArmorValue = 100;
-                                services.HasHelmet = true;
-                                Utilities.SetStateChanged(plCtrl.PlayerPawn.Value, "CCSPlayerPawn", "m_ArmorValue");
-                                Utilities.SetStateChanged(plCtrl.PlayerPawn.Value, "CBasePlayerPawn", "m_pItemServices");
-                                break;
-                            case 3:
-                                plCtrl.GiveNamedItem(CsItem.Healthshot);
-                                break;
-                            case 4:
-                                plCtrl.GiveNamedItem(CsItem.Zeus);
-                                break;
-                            case 5:
-                                break;
-                            default:
-                                dzPlayer.Items |= DZPlayer.DZItems.ExoJump;
-                                break;
-                        }
-                        ;
-
-                        if (casual_mode)
-                        {
-                            plCtrl!.InGameMoneyServices!.Account = 10000;
-                            Utilities.SetStateChanged(plCtrl, "CCSPlayerController", "m_pInGameMoneyServices");
-                            UpdPlayerMoney(dzPlayer, plCtrl.InGameMoneyServices.Account);
-                        }
-
-
-                        dzPlayer.Items |= DZPlayer.DZItems.StartParachute;
-
-
-
-                        dzPlayer.freezeMsg = DateTime.MinValue;
-
-                        dzPlayer.gotPerks = true;
-
-                    }
-                    else if (dzPlayer.freezeMsg.CompareTo(DateTime.Now) < 0)
-                    {
-                        var exojumpTimeout = Math.Max(0, dzPlayer.exojumpNextUse.Subtract(DateTime.Now).TotalMilliseconds / 100);
-                        var strq = "|";
-
-                        var eq = exojumpTimeout;
-                        while (eq > 0)
-                        {
-                            strq += "-";
-                            eq--;
-                        }
-
-                        strq += "|";
-
-                        print = (IsWarmup ? (WarmupTime <= 0 ? "Warmup" : "Warmup: " + Math.Floor(WarmupTime)) + "<br>" : "") +
-                                //"<b style=\"color: red;\">Hold USE key to open tablet</b><br>" +
-                                (hasExoJump ? $"<img src='https://static.wikia.nocookie.net/cswikia/images/c/c9/Exojump_hudpng.png/revision/latest/scale-to-width-down/30?cb=20220212220103' >" : "") +
-                                (hasParachute ? "<img src='https://static.wikia.nocookie.net/cswikia/images/1/18/Parachute.svg/revision/latest?cb=20190509210015'>" : "") +
-                                "<br>" +
-                                (hasExoJump ? (hasParachute ? $"{strq} __ " : $"{strq}") : "");
-                    }
-                    else
-                    {
-                        switch (dzPlayer.tabletMenuID)
-                        {
-                            case 0:
-                                print = $"{(buyID == 1 ? "> " : "")}Drone:" +
-                                        $"<br>{(buyID == 2 ? "> " : "")}Tablet is on" +
-                                        $"<br>{(buyID == 3 ? "> " : "")}http://srv.scrooge2025.pl:2060/";
-                                break;
-                            case 1:
-                                var mobilityPackagePrice = 600; // 2 bumpmines
-                                if (!hasExoJump) mobilityPackagePrice += 1300;
-                                if (!hasParachute) mobilityPackagePrice += 1700;
-
-                                print = $"{(buyID == 1 ? "> " : "")}Mobility Package: {mobilityPackagePrice} " +
-                                        $"<br>{(buyID == 2 ? "> " : "")}Drone {(dzPlayer.Items.HasFlag(DZPlayer.DZItems.Drone) && dzPlayer.droneHealth >= 75 ? "Bought" : "$1900")}" +
-                                        $"<br>{(buyID == 3 ? "> " : "")}Armor: {(plCtrl.PlayerPawn.Value.ArmorValue == 100 ? (services.HasHelmet ? "Bought" : "Helmet $350") : $"{plCtrl.PlayerPawn.Value.ArmorValue}/100 $650")}" +
-                                        $"<br>{(buyID == 4 ? "> " : "")}Health Shot: $500" +
-                                        $"<br>{(buyID == 5 ? "> " : "")}-- Sold Out --" +
-                                        $"<br>{(buyID == 6 ? "> " : "")}Taser: $200";
-                                print = $"{(buyID == 1 ? "> " : "")}The buy menu has been replaced! " +
-                                        $"<br>{(buyID == 2 ? "> " : "")}Please go to this website:" +
-                                        $"<br>{(buyID == 3 ? "> " : "")}http://srv.scrooge2025.pl:2060/" +
-                                        $"<br>{(buyID == 4 ? "> " : "")}Get the connection code" +
-                                        $"<br>{(buyID == 5 ? "> " : "")}Open the console using the \"`\" key" +
-                                        $"<br>{(buyID == 6 ? "> " : "")}And paste the command.";
-
-                                break;
-                            case 2:
-                                {
-                                    var str = (Math.Floor(dzPlayer.exploreDistance) / 100).ToString();
-                                    if (str.Length == 3) str += "0";
-                                    print = $"{(buyID == 1 ? "> " : "")}---------------" +
-                                            "Explore Distance: " + (dzPlayer.StartPerk.HasFlag(DZPlayer.DZPerks.BonusExploreMoney) ? $"{str}m/50m<br>" : "n/a");
-
-                                }
-                                break;
-                            case 3:
-                                {
-                                    SetCameraTarget(plCtrl, dzPlayer.drone);
-                                    plCtrl.PlayerPawn.Value.MoveType = MoveType_t.MOVETYPE_NONE;
-                                    plCtrl.PlayerPawn.Value.ActualMoveType = MoveType_t.MOVETYPE_NONE;
-                                    Utilities.SetStateChanged(plCtrl.PlayerPawn.Value, "CBaseEntity", "m_MoveType");
-
-                                    if (dzPlayer.droneHealth > 0)
-                                    {
-                                        print = $"Seeing drone<br>Health: {dzPlayer.droneHealth}";
-                                        dzPlayer.targetsDrone = true;
-                                        var a = plCtrl.PlayerPawn.Value!.AbsOrigin!;
-                                        dzPlayer.droneStuckPos = new Vector(a.X, a.Y, a.Z);
-                                    }
-                                    else
-                                    {
-                                        print = $"Drone broken. Health: ${dzPlayer.droneHealth}";
-                                    }
-                                }
-                                break;
-                        }
-
-                        print = $"{(buyID == 0 ? "> " : "")}Close<br>" + print;
-                    }
-
-                    if (print != "") plCtrl.PrintToCenterHtml($"{Math.Max(0, Math.Floor(distFromDZ / 100))}m {(distFromDZ < 200 ? (distFromDZ < 0 ? "You are in danger zone!" : "WARNING") : "")}<br>" + print);
-
-                    /*if(lastDangerZoneWave%2000 > 1000 && lastDangerZoneWave%2000 < 1050)
-                    {
-                        var @event = new EventInstructorServerHintCreate(true)
-                        {
-                            Userid = plCtrl,
-                            HintName = "test_hint",
-                            HintReplaceKey = "test_replace_key",
-                            HintTarget = plCtrl.PlayerPawn.Value!.Handle,
-                            HintActivatorUserid = plCtrl,
-                            HintTimeout = (int)10,
-                            HintIconOnscreen = "icon_alert",
-                            HintIconOffscreen = "icon_alert",
-                            HintCaption = ,
-                            HintActivatorCaption = $"Zone {("Wave" + (Math.Floor(lastDangerZoneWave / 2000f) + 1))}",
-                            HintColor = $"255,255,0",
-                            HintIconOffset = -40.0f,
-                            HintRange = -50.0f,
-                            HintFlags = 0,
-                            HintBinding = "use_binding",
-                            HintGamepadBinding = "gamepad_binding",
-                            HintAllowNodrawTarget = true,
-                            HintNooffscreen = true,
-                            HintForcecaption = true,
-                            HintLocalPlayerOnly = true
-                        };
-
-                        @event.FireEventToClient(plCtrl);
-                    }*/
-
-
-                    if (plCtrl.PlayerPawn.IsValid && plCtrl.PlayerPawn.Value != null && (hasExoJump && plCtrl.PlayerPawn.Value.AbsVelocity.Z < -450))
-                    {
-                        Vector vel = new Vector(plCtrl.PlayerPawn.Value.AbsVelocity.X, plCtrl.PlayerPawn.Value.AbsVelocity.Y, plCtrl.PlayerPawn.Value.AbsVelocity.Z);
-
-                        if (vel.Z < -450)
-                        {
-                            vel.Z += 7;
-
-                            plCtrl.PlayerPawn.Value.Teleport(null, null, vel);
-                        }
-                    }
-
-                    if (plCtrl.PlayerPawn.IsValid && plCtrl.PlayerPawn.Value != null && (hasStartParachute || (hasParachute && plCtrl.PlayerPawn.Value.AbsVelocity.Z < -450)))
-                    {
-
-                        Vector vel = new Vector(plCtrl.PlayerPawn.Value.AbsVelocity.X, plCtrl.PlayerPawn.Value.AbsVelocity.Y, plCtrl.PlayerPawn.Value.AbsVelocity.Z);
-
-                        if (dzPlayer.Parachute == null || !dzPlayer.Parachute.IsValid)
-                        {
-                            dzPlayer.Parachute = Utilities.CreateEntityByName<CDynamicProp>("prop_dynamic")!;
-
-                            //prop.SetModel("models/weapons/w_eq_bumpmine_dropped.vmdl_c");
-                            dzPlayer.Parachute.SetModel("models/props_survival/parachute/chute.vmdl");
-                            dzPlayer.Parachute.CBodyComponent!.SceneNode!.Owner!.Entity!.Flags = (uint)(dzPlayer.Parachute.CBodyComponent!.SceneNode!.Owner!.Entity!.Flags & ~(1 << 2));
-
-
-                            dzPlayer.Parachute.Teleport(plCtrl.PlayerPawn.Value.AbsOrigin);
-                            dzPlayer.Parachute.DispatchSpawn();
-                        }
-                        else
-                        {
-                            dzPlayer.Parachute.Teleport(plCtrl.PlayerPawn.Value.AbsOrigin);
-                        }
-
-                        if (vel.Z < -450)
-                        {
-                            if (vel.Z < -500)
-                                vel.Z += 5;
-                            if (vel.Z < -550)
-                                vel.Z += 50;
-                            vel.Z += 5;
-
-                            plCtrl.PlayerPawn.Value.Teleport(null, null, vel);
-                        }
-
-                        if (hasStartParachute)
-                        {
-
-                            if (vel.Z > -20)
-                            {
-                                dzPlayer.Items &= ~DZPlayer.DZItems.StartParachute;
-
-                            }
-                            if (vel.Z < -250)
-                                vel.Z += 5;
-                            if (vel.Z < -300)
-                                vel.Z += 10;
-                            vel.Z += 5;
-
-                            plCtrl.PlayerPawn.Value.Teleport(null, null, vel);
-                        }
-
-                    }
-                    else
-                    {
-                        if (dzPlayer.Parachute != null && dzPlayer.Parachute.IsValid)
-                            dzPlayer.Parachute.Teleport(Vector.Zero);
-                    }
-
-                }
-
-                if (!casual_mode)
-                {
-                    lastDangerZoneWave += 3;
-                    float abc = lastDangerZoneWave / 2000f;
-                    float val = (float)Math.Abs(Math.Sin(abc * (Math.PI / 2))) + abc / 2;
-                    if (!IsWarmup && lastDangerZoneWave % 2000 > 1000)
-                    {
-                        dangerZoneDist -= (alive < 5 ? (alive < 4 ? (alive < 3 ? 0.4f : 0.3f) : 0.2f) : 0.1f) * (10 * val);
-                        if (!sentsocketdangerzone)
-                        {
-                            if (Socket != null && Socket.Connected)
-                            {
-                                Socket.EmitAsync("wave", Math.Floor(lastDangerZoneWave / 2000f) + 1);
-                            }
-                            sentsocketdangerzone = true;
-                        }
-                    }
-                    else if (sentsocketdangerzone)
-                    {
-                        if (Socket != null && Socket.Connected)
-                        {
-                            Socket.EmitAsync("wave", "Not moving");
-                        }
-                        sentsocketdangerzone = false;
-                    }
-
-
-                    if (dangerZoneDist < 400) dangerZoneDist = 400;
-                }
-            });
+            RegisterListener<Listeners.OnTick>(Tick);
         }
 
-        uint lastDangerZoneWave = 0;
-        bool sentsocketdangerzone = false;
 
     }
 }

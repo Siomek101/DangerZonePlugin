@@ -29,12 +29,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
-
                 dzPlayer.SocketIOConnectionCode = info.ArgString;
 
                 controller.PrintToChat("Successfully set connection code!");
@@ -107,12 +101,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
-
                 dzPlayer.Items |= DZPlayer.DZItems.ExoJump;
 
             });
@@ -122,12 +110,6 @@ namespace DangerZonePlugin
                 if (controller == null) return;
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
 
                 dzPlayer.Items |= DZPlayer.DZItems.Parachute;
 
@@ -139,12 +121,6 @@ namespace DangerZonePlugin
                 if (controller == null) return;
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
 
                 dzPlayer.Items = DZPlayer.DZItems.None;
 
@@ -159,12 +135,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
-
                 dzPlayer.freezeMsg = dzPlayer.freezeMsg.CompareTo(DateTime.Now) < 0 ? DateTime.Now.AddMinutes(10) : DateTime.MinValue;
                 dzPlayer.buyID = 0;
                 dzPlayer.tabletMenuID = 0;
@@ -177,12 +147,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
-
                 DZ_Down(dzPlayer);
             });
             AddCommand("dz_up", "Buy - go up", (controller, info) => {
@@ -192,12 +156,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
-
                 DZ_Up(dzPlayer);
             });
             AddCommand("dz_buy", "Buy current selection", (controller, info) => {
@@ -206,12 +164,6 @@ namespace DangerZonePlugin
                 if (controller == null) return;
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
 
                 if (dzPlayer.freezeMsg.CompareTo(DateTime.Now) < 0)
                 {
@@ -233,12 +185,6 @@ namespace DangerZonePlugin
                 if (controller == null) return;
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
 
                 if (dzPlayer.Items.HasFlag(DZPlayer.DZItems.ExoJump)) return;
 
@@ -263,12 +209,6 @@ namespace DangerZonePlugin
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
-
                 if (dzPlayer.Items.HasFlag(DZPlayer.DZItems.Parachute)) return;
 
                 if (controller.InGameMoneyServices!.Account < 2000)
@@ -288,12 +228,6 @@ namespace DangerZonePlugin
                 if (controller == null) return;
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                if (dzPlayer == null)
-                {
-                    dzPlayer = new(controller);
-                    players.Add(dzPlayer);
-                }
 
                 if (!IsWarmup)
                 {

@@ -123,13 +123,17 @@ namespace DangerZonePlugin
 
         }
 
-        public static DZPlayer? FindByPlayerController(CCSPlayerController player, DZPlayer[] controllers)
+        public static DZPlayer FindByPlayerController(CCSPlayerController player, DZPlayer[] controllers)
         {
             foreach (var controller in controllers)
             {
                 if (player == controller.Player) return controller;
             }
-            return null;
+
+            var dzPlayer = new DZPlayer(player);
+            DangerZone.Instance?.players.Add(dzPlayer);
+
+            return dzPlayer;
         }
     }
 }
