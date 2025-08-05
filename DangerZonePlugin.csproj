@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <BaseOutputPath></BaseOutputPath>
+    <ProduceReferenceAssembly>True</ProduceReferenceAssembly>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <!--<Exec Command="xcopy D:\repos\DangerZonePlugin\bin\Debug\net8.0\* D:\DEDYKOWANESERVERY\game\csgo\addons\counterstrikesharp\plugins\DangerZonePlugin\ /y" />
+  --></Target>
+
+  <ItemGroup>
+    <Compile Remove="oldPL.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="oldPL.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CounterStrikeSharp.API" Version="1.0.332" />
+    <PackageReference Include="SocketIOClient" Version="3.1.2" />
+    <PackageReference Include="System.Text.Json" Version="8.0.6" />
+  </ItemGroup>
+
+</Project>
