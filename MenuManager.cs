@@ -122,12 +122,13 @@ namespace DangerZonePlugin
 
         private void MainMenuSelect(CCSPlayerController controller, ItemOption option)
         {
-
+            var dzPlayer = DZPlayer.FindByPlayerController(controller, [.. players]);
             switch (option.Text)
             {
                 case "Dron":
-                    droneMenu.Display(controller, 600);
-                    
+                    if(dzPlayer.Items.HasFlag(DZPlayer.DZItems.Drone)) droneMenu.Display(controller, 600);
+                    else controller.PrintToChat("Nie masz kupionego drona!");
+
                     break;
                 case "Sklep":
                     buyMenu.Display(controller, 300);

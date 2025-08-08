@@ -20,6 +20,14 @@ namespace DangerZonePlugin
 
             return (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
+        public static void SetScale(CDynamicProp prop, float scale)
+        {
+            var bodyComponent = prop.CBodyComponent;
+            if (bodyComponent is not { SceneNode: not null }) return;
+
+            if (scale != 0.0f)
+                bodyComponent.SceneNode.Scale = scale;
+        }
         public static float CalculateDistanceNH(Vector point1, Vector point2)
         {
             float dx = point2.X - point1.X;

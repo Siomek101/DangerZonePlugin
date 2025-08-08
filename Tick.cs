@@ -13,9 +13,6 @@ namespace DangerZonePlugin
 {
     public partial class DangerZone : BasePlugin
     {
-        bool tw = false;
-        int tick = 0;
-        public const string WEBSITE = "https://TODO:2137";
         void Tick()
         {
 
@@ -34,7 +31,7 @@ namespace DangerZonePlugin
             List<CCSPlayerController> playerCtrls = Utilities.GetPlayers();
             foreach (var plCtrl in playerCtrls) // loop through all players
             {
-                if (plCtrl == null || !plCtrl.IsValid) continue; // skip if player is null or not valid
+                if (plCtrl == null || !plCtrl.IsValid || plCtrl.IsBot) continue; // skip if player is null or not valid
 
                 DZPlayer dzPlayer = DZPlayer.FindByPlayerController(plCtrl, [.. players]); // find or create the DZPlayer for the player controller
 
@@ -62,12 +59,12 @@ namespace DangerZonePlugin
                     var ab = new Vector(dzPlayer.drone.AbsOrigin!.X, dzPlayer.drone.AbsOrigin.Y, dzPlayer.drone.AbsOrigin.Z);
                     var vel = new Vector(0, 0, 0);
 
-                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Forward)) vel = Util.CalculatePositionInFront(ab, plCtrl.PlayerPawn.Value!.V_angle, plCtrl.Buttons.HasFlag(PlayerButtons.Speed) ? 10 : 5, 0);
-                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Duck)) vel.Add(new Vector(0, 0, -3));
-                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Jump)) vel.Add(new Vector(0, 0, 3));
-                    ab.Add(vel);
+                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Forward)) vel = Util.CalculatePositionInFront(Vector.Zero, plCtrl.PlayerPawn.Value!.V_angle, plCtrl.Buttons.HasFlag(PlayerButtons.Speed) ? 10 : 5, 0);
+                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Duck)) vel.Add(vel + new Vector(0, 0, -3));
+                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Jump)) vel.Add(vel + new Vector(0, 0, 3));
+                    //ab.Add(vel);
 
-                    dzPlayer.drone.Teleport(ab, plCtrl.PlayerPawn.Value!.V_angle, vel);
+                    dzPlayer.drone.Teleport( angles:plCtrl.PlayerPawn.Value!.V_angle, velocity:vel*30);
 
 
                 }
@@ -85,7 +82,7 @@ namespace DangerZonePlugin
 
                 alive++; // count alive players
 
-                if (tick % 3 != 0 || tw) return; // return if not 3rd tick or if tw is true (to alternate ticks)
+                //if (tick % 3 != 0 || tw) return; // return if not 3rd tick or if tw is true (to alternate ticks)
 
                 CCSPlayer_ItemServices services = new CCSPlayer_ItemServices(plCtrl.PlayerPawn.Value!.ItemServices!.Handle);
 
@@ -140,44 +137,29 @@ namespace DangerZonePlugin
 
                 var menu = MenuManager.GetActiveMenu(plCtrl);
                 var nomenu = menu == null; // check if there is no active menu for the player
-                if (plCtrl.Buttons.HasFlag(PlayerButtons.Use) && !dzPlayer.lastBtns.HasFlag(PlayerButtons.Use) && nomenu)
+                if (plCtrl.Buttons.HasFlag(PlayerButtons.Inspect) && !dzPlayer.lastBtns.HasFlag(PlayerButtons.Inspect) && nomenu)
                 {
                     tabletMenu.Display(plCtrl, 300);
                 }
 
                 dzPlayer.lastBtns = plCtrl.Buttons;
 
-                float distFromDZ = dangerZoneDist - Util.CalculateDistanceNH(new Vector(randomizedpos[0], randomizedpos[1], 0), plCtrl.PlayerPawn.Value.AbsOrigin!);
-                if (distFromDZ < 0)
-                {
 
-                    if (dzPlayer.dzDamageTime.CompareTo(DateTime.Now) < 0)
-                    {
-                        plCtrl!.PlayerPawn.Value!.Health -= 3;
-                        //PlaySound("sounds/player/player_damagebody_08.vsnd", plCtrl.PlayerPawn.Value.AbsOrigin);
-                        plCtrl.ExecuteClientCommand($"play sounds/player/player_damagebody_0{Random.Shared.Next(4, 9)}.vsnd");
-                        if (plCtrl!.PlayerPawn.Value!.Health <= 0)
-                        {
-                            plCtrl.CommitSuicide(true, true);
-                        }
-
-                        Utilities.SetStateChanged(plCtrl!.PlayerPawn.Value!, "CBaseEntity", "m_iHealth");
-                        dzPlayer.dzDamageTime = DateTime.Now.AddSeconds(0.6);
-                    }
-                }
 
                 string print = "";
-                if (dzPlayer.perkGetTime.CompareTo(DateTime.Now) >= 0)
+                if (dzPlayer.perkGetTime.CompareTo(DateTime.Now) >= 0) // wait for perks
                 {
-                    if (!casual_mode) plCtrl.PlayerPawn.Value.Teleport(dzPlayer.SpawnVec, QAngle.Zero, Vector.Zero);
+                    if (tw)
+                    {
+                        if (!casual_mode) plCtrl.PlayerPawn.Value.Teleport(dzPlayer.SpawnVec, QAngle.Zero, Vector.Zero);
 
-                    plCtrl!.PlayerPawn.Value!.Health = 100;
-                    Utilities.SetStateChanged(plCtrl!.PlayerPawn.Value!, "CBaseEntity", "m_iHealth");
-
+                        plCtrl!.PlayerPawn.Value!.Health = 100;
+                        Utilities.SetStateChanged(plCtrl!.PlayerPawn.Value!, "CBaseEntity", "m_iHealth");
+                    }
                 }
                 else if (!dzPlayer.gotPerks) // add perks
                 {
-
+                    MenuManager.CloseActiveMenu(plCtrl); // close the active menu if the timer is up
                     switch (dzPlayer.StartPerk)
                     {
                         case DZPlayer.DZPerks.Parachute:
@@ -268,8 +250,8 @@ namespace DangerZonePlugin
                 // Print the danger zone distance, warning and items if needed
                 if (print != "" && nomenu) 
                     plCtrl.PrintToCenterHtml(
-                        $"{Math.Max(0, Math.Floor(distFromDZ / 100))}m " +
-                        $"{(distFromDZ < 200 ? (distFromDZ < 0 ? "You are in danger zone!" : "WARNING") : "")}<br>" + print
+                        $"{Math.Max(0, Math.Floor(dzPlayer.distFromDZ / 100))}m " +
+                        $"{(dzPlayer.distFromDZ < 200 ? (dzPlayer.distFromDZ < 0 ? "You are in danger zone!" : "WARNING") : "")}<br>" + print
                     );
 
                 // Slow down the player if they have exojump and are falling too fast

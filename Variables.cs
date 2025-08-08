@@ -18,12 +18,22 @@ namespace DangerZonePlugin
         public override string ModuleAuthor => "Siomek101";
         public override string ModuleVersion => "1.0";
 
+        // Constants
+
+        public const string WEBSITE = "http://srv2.scrooge2025.pl:8100";
+        public const string WEBSITE_PORT = "8100";
+
+        const double normal_exojump = 0.7;
+        double exojump_abc = normal_exojump;
+
         // Variables
         public static DangerZone? Instance;
 
         HashSet<string> Resources = new HashSet<string>();
 
-        
+
+        bool tw = false;
+        int tick = 0;
         List<FakeEnt> fakeents = new List<FakeEnt>();
         List<Bumpmine> bump_mines = new List<Bumpmine>();
         List<WeaponCase> weapon_crates = new List<WeaponCase>();
@@ -40,12 +50,11 @@ namespace DangerZonePlugin
         float WarmupStartTime = -1;
         bool casual_mode = false;
 
-        const double normal_exojump = 0.7;
-        double exojump_abc = normal_exojump;
 
         CounterStrikeSharp.API.Modules.Timers.Timer? beamTimer;
         CounterStrikeSharp.API.Modules.Timers.Timer? moneyTimer;
         CounterStrikeSharp.API.Modules.Timers.Timer? updatePlayerRadarTimer;
+        CounterStrikeSharp.API.Modules.Timers.Timer? zoneDamagePlayer;
 
         // Variables-ish
 

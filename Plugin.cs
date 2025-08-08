@@ -42,7 +42,6 @@ namespace DangerZonePlugin
         }
 
 
-
         public void BeamSpawn()
         {
             if (beamTimer != null)
@@ -56,28 +55,37 @@ namespace DangerZonePlugin
             int beamCount = 30;
 
             randomizedpos = [Random.Shared.Next(-5000, 5000), Random.Shared.Next(-5000, 5000)];
+            
+            //CDynamicProp zoneProp = Utilities.CreateEntityByName<CDynamicProp>("prop_dynamic");
+            //if (zoneProp == null || !zoneProp.IsValid) return;
+            //zoneProp.SetModel("models/zone_basic.vmdl");
+            //Util.SetScale(zoneProp, dangerZoneDist);
 
-            Vector[] sides = [new Vector(-0.5f, -0.5f, 0), new Vector(0f, -0.75f, 0), new Vector(0.5f, -0.5f, 0), new Vector(0.75f, 0, 0), new Vector(0.5f, 0.5f, 0), new Vector(0f, 0.75f, 0), new Vector(-0.5f, 0.5f, 0), new Vector(-0.75f, 0, 0)];
-            CEnvBeam[][] beam = new CEnvBeam[beamCount][];
+            //zoneProp.Teleport(new Vector(randomizedpos[0], randomizedpos[1], 500));
+            //zoneProp.DispatchSpawn();
+            
 
-            for (int j = 0; j < beamCount; j++)
-            {
-                Vector pos = new Vector(randomizedpos[0], randomizedpos[1], (j) * beamStep - 400);
-                beam[j] = new CEnvBeam[sides.Length];
-                for (int i = 0; i < sides.Length; i++)
-                {
-                    CEnvBeam? prop = Utilities.CreateEntityByName<CEnvBeam>("env_beam");
-                    prop!.Render = Color.Red;
-                    prop.Width = 50;
-                    float size = dangerZoneDist * 1.34f;
-                    MoveLaser(prop, pos + sides[i == 0 ? sides.Length - 1 : i - 1] * size, pos + sides[i] * size);
-                    prop.DispatchSpawn();
-                    beam[j][i] = prop;
-                }
+                        Vector[] sides = [new Vector(-0.5f, -0.5f, 0), new Vector(0f, -0.75f, 0), new Vector(0.5f, -0.5f, 0), new Vector(0.75f, 0, 0), new Vector(0.5f, 0.5f, 0), new Vector(0f, 0.75f, 0), new Vector(-0.5f, 0.5f, 0), new Vector(-0.75f, 0, 0)];
+                        CEnvBeam[][] beam = new CEnvBeam[beamCount][];
 
-            }
+                        for (int j = 0; j < beamCount; j++)
+                        {
+                            Vector pos = new Vector(randomizedpos[0], randomizedpos[1], (j) * beamStep - 400);
+                            beam[j] = new CEnvBeam[sides.Length];
+                            for (int i = 0; i < sides.Length; i++)
+                            {
+                                CEnvBeam? prop = Utilities.CreateEntityByName<CEnvBeam>("env_beam");
+                                prop!.Render = Color.Red;
+                                prop.Width = 50;
+                                float size = dangerZoneDist * 1.34f;
+                                MoveLaser(prop, pos + sides[i == 0 ? sides.Length - 1 : i - 1] * size, pos + sides[i] * size);
+                                prop.DispatchSpawn();
+                                beam[j][i] = prop;
+                            }
+
+                        }
             beamTimer = AddTimer(0.02f, () => {
-
+                
                 for (int j = 0; j < beam.Length; j++)
                 {
                     Vector pos = new Vector(randomizedpos[0], randomizedpos[1], (j) * beamStep - 400);
@@ -95,6 +103,8 @@ namespace DangerZonePlugin
                     }
 
                 }
+
+                //Util.SetScale(zoneProp, dangerZoneDist);
 
             }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT | CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
         }
@@ -148,7 +158,7 @@ namespace DangerZonePlugin
         public async void IO()
         {
             // Connect to the socket.io server!
-            Socket = new SocketIOClient.SocketIO("http://localhost:2060");
+            Socket = new SocketIOClient.SocketIO($"http://localhost:{WEBSITE_PORT}");
 
             Socket.OnConnected += async (sender, e) =>
             {
@@ -264,6 +274,7 @@ namespace DangerZonePlugin
                 AddResource("models/props_survival/cases/case_light_weapon.vmdl");
                 AddResource("models/props_survival/cases/case_explosive.vmdl");
                 AddResource("models/dev/dev_cube.vmdl");
+                AddResource("models/zone_basic.vmdl");
 
                 RegisterListener<Listeners.OnServerPrecacheResources>((manifest) =>
                 {
@@ -353,6 +364,27 @@ namespace DangerZonePlugin
 
         void MakeTimers()
         {
+            zoneDamagePlayer = AddTimer(0.8f, () =>
+            {
+                foreach(var plCtrl in Utilities.GetPlayers())
+                {
+                    var dzPlayer = DZPlayer.FindByPlayerController(plCtrl, players.ToArray());
+                    dzPlayer.distFromDZ = dangerZoneDist - Util.CalculateDistanceNH(new Vector(randomizedpos[0], randomizedpos[1], 0), plCtrl.PlayerPawn.Value.AbsOrigin!);
+                    if (dzPlayer.distFromDZ < 0)
+                    {
+                        plCtrl!.PlayerPawn.Value!.Health -= 3;
+                        //PlaySound("sounds/player/player_damagebody_08.vsnd", plCtrl.PlayerPawn.Value.AbsOrigin);
+                        plCtrl.ExecuteClientCommand($"play sounds/player/player_damagebody_0{Random.Shared.Next(4, 9)}.vsnd");
+                        if (plCtrl!.PlayerPawn.Value!.Health <= 0)
+                        {
+                            plCtrl.CommitSuicide(true, true);
+                        }
+
+                        Utilities.SetStateChanged(plCtrl!.PlayerPawn.Value!, "CBaseEntity", "m_iHealth");
+
+                    }
+                }
+            }, TimerFlags.REPEAT);
             updatePlayerRadarTimer = AddTimer(3, () =>
             {
                 if (Socket != null && Socket.Connected)
@@ -629,6 +661,7 @@ namespace DangerZonePlugin
 
                 dzPlayer.Items |= DZPlayer.DZItems.StartParachute;
                 dzPlayer.perkGetTime = casual_mode ? DateTime.MinValue : DateTime.Now.AddSeconds(10);
+                if(player.Team != CsTeam.Spectator) startPerkMenu.Display(player, 10);
                 dzPlayer.gotPerks = false;
                 if (casual_mode)
                 {

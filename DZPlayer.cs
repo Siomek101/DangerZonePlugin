@@ -50,6 +50,7 @@ namespace DangerZonePlugin
         public Vector lastExplorePos = Vector.Zero;
         public bool isReady = false;
         public bool gotPistol = false;
+        public float distFromDZ = 0;
 
         public CDynamicProp? drone;
         public Vector droneStuckPos = Vector.Zero;
