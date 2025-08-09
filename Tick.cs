@@ -61,7 +61,7 @@ namespace DangerZonePlugin
 
                     if (plCtrl.Buttons.HasFlag(PlayerButtons.Forward)) vel = Util.CalculatePositionInFront(Vector.Zero, plCtrl.PlayerPawn.Value!.V_angle, plCtrl.Buttons.HasFlag(PlayerButtons.Speed) ? 10 : 5, 0);
                     if (plCtrl.Buttons.HasFlag(PlayerButtons.Duck)) vel.Add(vel + new Vector(0, 0, -3));
-                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Jump)) vel.Add(vel + new Vector(0, 0, 3));
+                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Jump)) vel.Add(vel + new Vector(0, 0, 6));
                     //ab.Add(vel);
 
                     dzPlayer.drone.Teleport( angles:plCtrl.PlayerPawn.Value!.V_angle, velocity:vel*30);

@@ -21,6 +21,15 @@ namespace DangerZonePlugin
 
 
         // Voids
+
+        /// <summary>
+        /// Adds a resource to the collection using the specified resource path.
+        /// </summary>
+        /// <remarks>The method normalizes the resource path by replacing forward slashes ('/') with the
+        /// platform-specific directory separator before adding it to the collection.</remarks>
+        /// <param name="resourcePath">The path of the resource to add. Example: "models/dev/dev_cube.vmdl"</param>
+        /// <returns><see langword="true"/> if the resource was successfully added to the collection; otherwise, <see
+        /// langword="false"/>.</returns>
         public bool AddResource(string resourcePath)
         {
             if (resourcePath.Contains('/'))
@@ -31,6 +40,15 @@ namespace DangerZonePlugin
             return this.Resources.Add(resourcePath);
         }
 
+        /// <summary>
+        /// Removes a resource from the collection based on the specified path.
+        /// </summary>
+        /// <remarks>The method normalizes the path by replacing forward slashes ('/') with the
+        /// platform-specific directory separator before attempting to remove the resource. Ensure that the specified
+        /// path matches the format used in the collection.</remarks>
+        /// <param name="resourcePath">The path of the resource to remove. The path can use either forward slashes ('/') or the platform-specific
+        /// directory separator.</param>
+        /// <returns><see langword="true"/> if the resource was successfully removed; otherwise, <see langword="false"/>.</returns>
         public bool RemoveResource(string resourcePath)
         {
             if (resourcePath.Contains('/'))
@@ -41,7 +59,9 @@ namespace DangerZonePlugin
             return this.Resources.Remove(resourcePath);
         }
 
-
+        /// <summary>
+        /// creates the beams that spawn in the danger zone.
+        /// </summary>
         public void BeamSpawn()
         {
             if (beamTimer != null)
@@ -109,6 +129,15 @@ namespace DangerZonePlugin
             }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT | CounterStrikeSharp.API.Modules.Timers.TimerFlags.STOP_ON_MAPCHANGE);
         }
 
+        /// <summary>
+        /// moves the laser to the specified start and end positions.
+        /// </summary>
+        /// <remarks>
+        /// Only used in the BeamSpawn method to move the laser beams in the danger zone.
+        /// </remarks>
+        /// <param name="laser">laser entity</param>
+        /// <param name="start">start position</param>
+        /// <param name="end">end position</param>
         public void MoveLaser(CEnvBeam? laser, Vector start, Vector end)
         {
             if (laser == null)
@@ -128,33 +157,22 @@ namespace DangerZonePlugin
             Utilities.SetStateChanged(laser, "CBeam", "m_vecEndPos");
         }
 
-        void PlaySound(string sound, Vector pos)
-        {
-            return;/*
-            CSoundEventEntityAlias_snd_event_point snd = Utilities.CreateEntityByName<CSoundEventEntityAlias_snd_event_point>("snd_event_point");
-            snd.SoundName = sound;
-            snd.Teleport(pos);
-            snd.StartOnSpawn = true;
-            snd.DispatchSpawn();
-
-            AddTimer(10, () => {
-
-                snd.Remove();
-
-            });*/
-        }
-
+        /// <summary>
+        /// Set the camera target for the player controller. Used by the drone.
+        /// </summary>
+        /// <param name="controller">Player controller</param>
+        /// <param name="target">Target prop to set the camera to</param>
         void SetCameraTarget(CCSPlayerController? controller, CDynamicProp? target = null)
         {
-            if (controller == null || !controller.IsValid) return;
-
-
-            controller.PlayerPawn!.Value!.CameraServices!.ViewEntity!.Raw = target == null || !target.IsValid ? uint.MaxValue : target.EntityHandle.Raw;
-
-            Utilities.SetStateChanged(controller.PlayerPawn!.Value!, "CBasePlayerPawn", "m_pCameraServices");
+            if (controller == null || !controller.IsValid) return; // check if controller is valid
+            controller.PlayerPawn!.Value!.CameraServices!.ViewEntity!.Raw = target == null || !target.IsValid 
+                ? uint.MaxValue : target.EntityHandle.Raw; // set the view entity to the target or reset
+            Utilities.SetStateChanged(controller.PlayerPawn!.Value!, "CBasePlayerPawn", "m_pCameraServices"); // update the player (networking)
         }
 
-
+        /// <summary>
+        /// Initializes the socket.io connection and sets up the event listeners.
+        /// </summary>
         public async void IO()
         {
             // Connect to the socket.io server!
@@ -162,72 +180,83 @@ namespace DangerZonePlugin
 
             Socket.OnConnected += async (sender, e) =>
             {
-
+                // Set the listeners for the socket events
                 Socket.On("buy", res =>
                 {
-                    var pin = res.GetValue<string>();
-                    var buy = res.GetValue<string>(1);
+                    var pin = res.GetValue<string>(); // Get the pin from the first argument
+                    var buy = res.GetValue<string>(1); // Get the buy item from the second argument
 
-                    var pl = players.Find((a) => a.SocketIOConnectionCode == pin);
-                    if (pl != null)
+                    var pl = players.Find((a) => a.SocketIOConnectionCode == pin); // Find the player by pin
+                    if (pl != null) // Check if the player exists
                     {
-                        if (!toBuy.TryGetValue(buy, out var neededMoney))
+                        if (!pl.Player.PawnIsAlive || !toBuy.TryGetValue(buy, out var neededMoney)) // return if player is dead or item is not found 
                         {
                             return;
                         }
 
-                        if (pl.Player!.InGameMoneyServices!.Account >= neededMoney)
+                        if (pl.Player!.InGameMoneyServices!.Account < neededMoney)
+                        {
+                            // Player does not have enough money
+                            // TODO: instead of ex. cz75, make a dictionary of names
+                            pl.Player!.PrintToChat($"Nie masz wystarczająco pieniędzy, żeby kupić {buy}!"); 
+                            return;
+                        }
+
+
+                        Server.NextFrame(() =>
                         {
 
-                            Server.NextFrame(() =>
+                            // Remove the money from the player and update the socket
+                            pl.Player!.InGameMoneyServices!.Account -= neededMoney;
+                            Utilities.SetStateChanged(pl.Player!, "CCSPlayerController", "m_pInGameMoneyServices");
+                            UpdPlayerMoney(pl, pl.Player!.InGameMoneyServices.Account);
+
+                            switch (buy) // Check the buy item and give the player the item
+                            // "cz75", "deagle", "mac10", "famas", "ssg", "armor-helmet", "medishot", "mobility"
                             {
+                                case "cz75": pl.Player!.GiveNamedItem(CsItem.CZ75); break;
+                                case "deagle": pl.Player!.GiveNamedItem(CsItem.Deagle); break;
+                                case "mac10": pl.Player!.GiveNamedItem(CsItem.Mac10); break;
+                                case "famas": pl.Player!.GiveNamedItem(CsItem.Famas); break;
+                                case "ssg": pl.Player!.GiveNamedItem(CsItem.SSG08); break;
 
-                                pl.Player!.InGameMoneyServices!.Account -= neededMoney;
-                                Utilities.SetStateChanged(pl.Player!, "CCSPlayerController", "m_pInGameMoneyServices");
-                                UpdPlayerMoney(pl, pl.Player!.InGameMoneyServices.Account);
+                                case "armor-helmet":
+                                    pl.Player!.PlayerPawn!.Value!.ArmorValue = 100; // Set the armor value to 100
 
-                                switch (buy)
-                                // "cz75", "deagle", "mac10", "famas", "ssg", "armor-helmet", "medishot", "mobility"
-                                {
-                                    case "cz75": pl.Player!.GiveNamedItem(CsItem.CZ75); break;
-                                    case "deagle": pl.Player!.GiveNamedItem(CsItem.Deagle); break;
-                                    case "mac10": pl.Player!.GiveNamedItem(CsItem.Mac10); break;
-                                    case "famas": pl.Player!.GiveNamedItem(CsItem.Famas); break;
-                                    case "ssg": pl.Player!.GiveNamedItem(CsItem.SSG08); break;
+                                    // add helmet
+                                    CCSPlayer_ItemServices? services = new CCSPlayer_ItemServices(pl.Player!.PlayerPawn.Value!.ItemServices!.Handle);
+                                    services!.HasHelmet = true;
+                                    Utilities.SetStateChanged(pl.Player!.PlayerPawn.Value, "CCSPlayerPawn", "m_ArmorValue");
+                                    Utilities.SetStateChanged(pl.Player!.PlayerPawn.Value, "CBasePlayerPawn", "m_pItemServices");
 
-                                    case "armor-helmet":
-                                        pl.Player!.PlayerPawn!.Value!.ArmorValue = 100;
+                                    break;
+                                case "medishot": pl.Player!.GiveNamedItem(CsItem.Healthshot); break;
+                                case "mobility":
 
-                                        CCSPlayer_ItemServices? services = new CCSPlayer_ItemServices(pl.Player!.PlayerPawn.Value!.ItemServices!.Handle);
-                                        services!.HasHelmet = true;
-                                        Utilities.SetStateChanged(pl.Player!.PlayerPawn.Value, "CCSPlayerPawn", "m_ArmorValue");
-                                        Utilities.SetStateChanged(pl.Player!.PlayerPawn.Value, "CBasePlayerPawn", "m_pItemServices");
+                                    // give 2 flashbangs (bumpmines), exojump and parachute
+                                    pl.Player!.GiveNamedItem(CsItem.Flashbang);
+                                    pl.Player!.GiveNamedItem(CsItem.Flashbang);
+                                    pl.Items |= DZPlayer.DZItems.ExoJump | DZPlayer.DZItems.Parachute;
+                                    break;
+                                case "drone":
+                                    // Set the drone health to 100 and give the player the drone item
+                                    pl.droneHealth = 100; 
+                                    pl.Items |= DZPlayer.DZItems.Drone;
+                                    break;
+                                default:
+                                    // Send a random error message to confuse the player, because why not?
+                                    pl.Player!.PrintToChat("Internal server error. Code: " + buy); 
+                                    break;
 
-                                        break;
-                                    case "medishot": pl.Player!.GiveNamedItem(CsItem.Healthshot); break;
-                                    case "mobility":
+                            }
 
-                                        pl.Player!.GiveNamedItem(CsItem.Flashbang);
-                                        pl.Player!.GiveNamedItem(CsItem.Flashbang);
-                                        pl.Items |= DZPlayer.DZItems.ExoJump | DZPlayer.DZItems.Parachute;
-                                        break;
-                                    case "drone":
+                        });
 
-                                        pl.droneHealth = 100;
-                                        pl.Items |= DZPlayer.DZItems.Drone;
-                                        break;
-                                    default:
-                                        pl.Player!.PrintToChat("Internal server error. Code: " + buy);
-                                        break;
-
-                                }
-
-                            });
-                        }
                     }
                 });
 
-                // Emit a string
+                // Send a secret message to the server, to tell it that we are connected and from cs
+                // TODO: make this better, add multiple server support
                 await Socket.EmitAsync("hi", "socket.io");
 
             };
@@ -235,67 +264,77 @@ namespace DangerZonePlugin
 
         }
 
+        /// <summary>
+        /// Sends the updated player money to the socket.io server.
+        /// </summary>
+        /// <param name="dzPlayer">Player</param>
+        /// <param name="money">Money</param>
         public void UpdPlayerMoney(DZPlayer dzPlayer, int money)
         {
+            // TODO: read money from the player controller instead of a parameter
+            // send the money to the server if the socket is connected and the player has a connection code set
             if (Socket != null && Socket.Connected && dzPlayer.SocketIOConnectionCode != "")
             {
-                //Console.WriteLine("Money to " +  dzPlayer.SocketIOConnectionCode + " huh " + money);
-                Socket.EmitAsync("money", dzPlayer.SocketIOConnectionCode, money);
+                Socket.EmitAsync("money", dzPlayer.SocketIOConnectionCode, money); 
             }
 
         }
 
         public override void Load(bool hotReload)
         {
-            IO();
-            CreateMenus();
+            IO(); // connect to the socket.io server
+            CreateMenus(); // create the menus
 
-            var done = false;
-            //RegisterListener<Listeners.OnMapStart>((map_name) =>
+
+            Instance = this; // set the instance of the plugin
+
+            // remove all fake entities, bump mines and weapon crates
+            fakeents.Clear();
+            bump_mines.Clear();
+            weapon_crates.Clear();
+
+
+
+            // Precache
+            // This is the list of models that will be precached (models/ automatically added)
+            string[] precachecomp =
             {
-                if (done) return;
-                done = true;
+                "props_survival/drone/br_drone.vmdl",
+                "props_survival/parachute/chute.vmdl",
+                "weapons/w_eq_bumpmine.vmdl",
+                "props_survival/cases/case_light_weapon.vmdl",
+                "props_survival/cases/case_explosive.vmdl",
+                "dev/dev_cube.vmdl",
+                "zone_basic.vmdl",
+            };
 
-                //if (ConVar.Find("game_mode")!.GetPrimitiveValue<int>() != 0 || ConVar.Find("game_type")!.GetPrimitiveValue<int>() != 6) return;
+            // add all the models to the precache list
+            foreach (var str in precachecomp)
+                AddResource("models/" + str);
 
-                Instance = this;
-
-                fakeents.Clear();
-                bump_mines.Clear();
-                weapon_crates.Clear();
-
-
-
-                // Precache
-
-                AddResource("models/props_survival/drone/br_drone.vmdl");
-                AddResource("models/props_survival/parachute/chute.vmdl");
-                AddResource("models/weapons/w_eq_bumpmine.vmdl");
-                AddResource("models/props_survival/cases/case_light_weapon.vmdl");
-                AddResource("models/props_survival/cases/case_explosive.vmdl");
-                AddResource("models/dev/dev_cube.vmdl");
-                AddResource("models/zone_basic.vmdl");
-
-                RegisterListener<Listeners.OnServerPrecacheResources>((manifest) =>
+            // add a listener that will add the resources to cs2
+            RegisterListener<Listeners.OnServerPrecacheResources>((manifest) =>
+            {
+                foreach (string resourcePath in this.Resources)
                 {
-                    foreach (string resourcePath in this.Resources)
-                    {
-                        manifest.AddResource(resourcePath);
-                    }
+                    manifest.AddResource(resourcePath);
+                }
 
-                });
+            });
 
-                // The plugin
-                Commands();
-                EventHandlers();
-                Listen();
-                MakeTimers();
+            // The plugin
+            Commands();
+            EventHandlers();
+            Listen();
+            MakeTimers();
 
-                //VirtualFunctions.CBaseEntity_TakeDamageOldFunc.Hook(OnTakeDamage, HookMode.Pre);
+            //VirtualFunctions.CBaseEntity_TakeDamageOldFunc.Hook(OnTakeDamage, HookMode.Pre);
 
-            }//);
-        }
+        }//);
 
+        /// <summary>
+        /// Drone take damage hook.
+        /// </summary>
         [EntityOutputHook("prop_physics_override", "OnTakeDamage")]
         public HookResult OnTakeDamage(CEntityIOOutput output, string name, CEntityInstance activator, CEntityInstance caller, CVariant value, float delay)
         {
@@ -344,6 +383,7 @@ namespace DangerZonePlugin
 
         public override void Unload(bool hotReload)
         {
+            // remove all timers, close the user data and unload the base plugin
             beamTimer?.Kill();
             moneyTimer?.Kill();
             updatePlayerRadarTimer?.Kill();
@@ -351,6 +391,9 @@ namespace DangerZonePlugin
             base.Unload(hotReload);
         }
 
+        /// <summary>
+        /// Wrapper class for the player radar information sent to the socket.io server.
+        /// </summary>
         public class PlayerRadarI
         {
             //[JsonPropertyName("pin")]
@@ -362,8 +405,13 @@ namespace DangerZonePlugin
 
         }
 
+
+        /// <summary>
+        /// Make the timers for the danger zone and player radar updates.
+        /// </summary>
         void MakeTimers()
         {
+            // Create the danger zone's damage check
             zoneDamagePlayer = AddTimer(0.8f, () =>
             {
                 foreach(var plCtrl in Utilities.GetPlayers())
@@ -385,6 +433,7 @@ namespace DangerZonePlugin
                     }
                 }
             }, TimerFlags.REPEAT);
+            // Create the player radar update timer
             updatePlayerRadarTimer = AddTimer(3, () =>
             {
                 if (Socket != null && Socket.Connected)
@@ -407,6 +456,7 @@ namespace DangerZonePlugin
 
             }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
 
+            // Create the money timer, which gives players $200 every 30 seconds if they are alive
             moneyTimer = AddTimer(30, () => {
 
                 foreach (var controller in Utilities.GetPlayers())
@@ -427,45 +477,42 @@ namespace DangerZonePlugin
             }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
         }
 
+        /// <summary>
+        /// Weapon crate break hook.
+        /// </summary>
         [EntityOutputHook("prop_physics_multiplayer", "OnBreak")]
         public HookResult OnBreak(CEntityIOOutput output, string name, CEntityInstance activator, CEntityInstance caller, CVariant value, float delay)
         {
             try
             {
-                if (caller == null || !caller.IsValid) return HookResult.Continue;
-                var entity = Utilities.GetEntityFromIndex<CDynamicProp>((int)caller.Index);
-                if (entity == null || !entity.IsValid) return HookResult.Continue;
-                if (activator != null && activator.IsValid && activator.DesignerName == "player")
+                if (caller == null || !caller.IsValid) return HookResult.Continue; // check if prop ent instance is valid
+                var entity = Utilities.GetEntityFromIndex<CDynamicProp>((int)caller.Index); // get the prop from the index
+                if (entity == null || !entity.IsValid) return HookResult.Continue; // check if the prop is valid
+                if (activator != null && activator.IsValid && activator.DesignerName == "player") // check if the activator is a valid player 
                 {
-                    Console.WriteLine("Hi1");
                     var plCtrl = new CCSPlayerController(activator.Handle);
-                    if (plCtrl == null || !plCtrl.IsValid) return HookResult.Continue;
-                    Console.WriteLine("Hi2");
+                    if (plCtrl == null || !plCtrl.IsValid) return HookResult.Continue; // check if the player controller is valid
 
-                    DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(plCtrl, players.ToArray());
-                    Console.WriteLine("Hi3");
-
+                    DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(plCtrl, players.ToArray()); // find the player in the players list
 
                     var weaponCrate = weapon_crates.Find((a) => a != null && a.RealEntity != null && a.RealEntity.IsValid && a.RealEntity.Handle == caller.Handle);
-                    if (weaponCrate == null || !weaponCrate.IsValid) return HookResult.Continue;
-                    Console.WriteLine("Hi5");
+                    if (weaponCrate == null || !weaponCrate.IsValid) return HookResult.Continue; // check if the weapon crate is valid and exists in the list
 
-                    var ran = Random.Shared.Next(0, 6);
+                    // get a random weapon or item from the weapon crate
+                    var ran = Random.Shared.Next(0, 6); 
                     var ran2 = Random.Shared.Next(0, 7);
-                    Console.WriteLine(ran + " : " + ran2);
 
-                    if (!weaponCrate.Special)
+                    if (!weaponCrate.Special) // check if the weapon is small or big
                     {
-                        switch (ran)
+                        switch (ran) // small
                         {
-                            case 0:
-                                Util.SpawnWeapon("weapon_glock", weaponCrate.AbsOrigin);
-
-                                //plCtrl.GiveNamedItem(CsItem.Glock);
-                                //plCtrl.PrintToChat("You got the Glock!");
-                                break;
+                            // pistols
+                            case 0: Util.SpawnWeapon("weapon_glock", weaponCrate.AbsOrigin); break;
                             case 1: Util.SpawnWeapon("weapon_usp_silencer", weaponCrate.AbsOrigin); break;
-                            case 2:
+                            case 2: Util.SpawnWeapon("weapon_p250", weaponCrate.AbsOrigin); break;
+                            case 3: Util.SpawnWeapon("weapon_tec9", weaponCrate.AbsOrigin); break;
+                            // drone
+                            case 4:
                                 if (dzPlayer.Items.HasFlag(DZPlayer.DZItems.Drone))
                                 {
                                     dzPlayer.Items |= DZPlayer.DZItems.Drone;
@@ -479,31 +526,20 @@ namespace DangerZonePlugin
                                     plCtrl.PrintToChat("You got the Drone!");
                                 }
                                 break;
-                            case 3: Util.SpawnWeapon("weapon_p250", weaponCrate.AbsOrigin); break;
-                            /*case 4:
-                                Console.WriteLine("a");
-                                if(plCtrl.InGameMoneyServices == null )
+                            // money
+                            case 5: // idk why it was commented out, but it was
+                                if (plCtrl.InGameMoneyServices == null )
                                 {
-                                    Console.WriteLine("WAS");
                                     break;
                                 }
                                 plCtrl.InGameMoneyServices.Account += 500;
-                                Console.WriteLine("b");
 
                                 Utilities.SetStateChanged(plCtrl, "CCSPlayerController", "m_pInGameMoneyServices");
-                                Console.WriteLine("c");
 
                                 plCtrl.PrintToChat("You got $500!");
-                                Console.WriteLine("d");
                                 UpdPlayerMoney(dzPlayer, plCtrl.InGameMoneyServices.Account);
 
-                                break;*/
-                            default:
-                                Util.SpawnWeapon("weapon_tec9", weaponCrate.AbsOrigin); break;
-                                /*plCtrl.GiveNamedItem(CsItem.Tec9);
-                                plCtrl.PrintToChat("You got the Tec 9!");
-
-                                break;*/
+                                break;
                         }
                         dzPlayer.gotPistol = true;
                     }
@@ -511,30 +547,25 @@ namespace DangerZonePlugin
                         switch (ran2)
                         {
 
-                            case 0:
-                                Util.SpawnWeapon("weapon_ak47", weaponCrate.AbsOrigin);
-                                //plCtrl.GiveNamedItem(CsItem.AK47);
-                                //plCtrl.PrintToChat("You got the AK-47!");
-
-                                break;
+                            case 0: Util.SpawnWeapon("weapon_ak47", weaponCrate.AbsOrigin);break;
                             case 1: Util.SpawnWeapon("weapon_m4a1_silencer", weaponCrate.AbsOrigin); break;
                             case 2: Util.SpawnWeapon("weapon_ssg08", weaponCrate.AbsOrigin); break;
                             case 3: Util.SpawnWeapon("weapon_p90", weaponCrate.AbsOrigin); break;
                             case 4: Util.SpawnWeapon("weapon_mp9", weaponCrate.AbsOrigin); break;
                             case 5: Util.SpawnWeapon("weapon_negev", weaponCrate.AbsOrigin); break;
-                            /*case 6:
+                            case 6: // idk why it was commented out, but it was
                                 plCtrl.InGameMoneyServices!.Account += 1000;
                                 plCtrl.PrintToChat("You got $1000!");
                                 Utilities.SetStateChanged(plCtrl, "CCSPlayerController", "m_pInGameMoneyServices");
 
                                 UpdPlayerMoney(dzPlayer, plCtrl.InGameMoneyServices.Account);
                                 break;
-                            */
+                            
 
                             default: Util.SpawnWeapon("weapon_m4a1", weaponCrate.AbsOrigin); break;
                         }
 
-                    Console.WriteLine("Hi6");
+                    // remove the weapon crate from the list and the fakeents list
                     fakeents.Remove(weaponCrate);
                     weapon_crates.Remove(weaponCrate);
 
@@ -545,28 +576,28 @@ namespace DangerZonePlugin
                 Console.WriteLine(e.Message);
 
             }
-            Console.WriteLine("Hi7");
             return HookResult.Continue;
         }
 
 
+        /// <summary>
+        /// Only used for debug purposes, creates a bump mine entity for the player.
+        /// </summary>
+        /// <param name="ct">Player controller</param>
         private void CreateBumpMineEnt(CCSPlayerController ct)
         {
-            var f = ct.GiveNamedItem<CFlashbang>("weapon_flashbang");
+            var f = ct.GiveNamedItem<CFlashbang>("weapon_flashbang"); // give the player a flashbang item
 
-
-
-            /*Server.NextFrame(() =>
-            {
-                var subclassChangeFunc = VirtualFunction.Create<nint, string, int>("55 48 89 E5 41 57 41 56 41 55 49 89 F5 41 54 49 89 FC 53 48 81 EC A8 00 00 00");
-                subclassChangeFunc(f.Handle, "fake_bumpmine");
-            });*/
         }
 
+
+        /// <summary>
+        /// Event handlers for the plugin.
+        /// </summary>
         void EventHandlers()
         {
-
-            RegisterEventHandler<EventPlayerConnectFull>((@event, info) =>
+            // OBSOLETE: This event handler is commented out, because it is replaced with the FindByPlayerController method.
+            /*RegisterEventHandler<EventPlayerConnectFull>((@event, info) =>
             {
                 if (@event.Userid == null) return HookResult.Continue;
                 DZPlayer dzPlayer = new(@event.Userid);
@@ -574,16 +605,18 @@ namespace DangerZonePlugin
 
 
                 return HookResult.Continue;
-            });
+            });*/
+            
             RegisterEventHandler<EventPlayerDisconnect>((@event, info) =>
             {
+                // remove the player on disconnect
                 if (@event.Userid == null) return HookResult.Continue;
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(@event.Userid, [.. players]);
 
 
                 if (dzPlayer != null)
                 {
-                    if (dzPlayer.isReady)
+                    if (dzPlayer.isReady) // TODO: Rewrite ready system, or dont use it at all
                     {
 
                         List<CCSPlayerController> players = Utilities.GetPlayers().FindAll((player) => (int)player.Team > 1 && !player.IsBot);
@@ -624,6 +657,8 @@ namespace DangerZonePlugin
 
                 if (!casual_mode)
                 {
+                    // Spawn the player in a random place on the map
+                    // TODO: Make it work in hexagons, that the player chooses.
                     Vector position = Util.GetRandomPosition();
                     dzPlayer.SpawnVec = position;
                     player.PlayerPawn.Value?.Teleport(position, null, new Vector(0, 0, -50));
@@ -634,14 +669,17 @@ namespace DangerZonePlugin
 
 
 
-                Vector dronepos = Util.GetRandomPosition();
+                Vector dronepos = Util.GetRandomPosition() - new Vector(0,0,50); // spawn the drone a lil bit below
 
                 if (dzPlayer.drone != null && dzPlayer.drone.IsValid)
                 {
+                    // If drone exists and is valid teleport it to the position.
                     dzPlayer.drone.Teleport(dronepos);
                 }
                 else
                 {
+
+                    // Make the drone and teleport it to the pos
                     dzPlayer.drone = Utilities.CreateEntityByName<CDynamicProp>("prop_physics_override");
                     dzPlayer.drone!.Render = Color.FromArgb(200, 255, 0, 0);
 
@@ -656,9 +694,12 @@ namespace DangerZonePlugin
 
                 }
 
-
+                // 1 Player teams
+                // TODO: 2/3 player teams, by moving to nonexistent teams. (CsTeam) Math.floor(i/3)+CsTeam.CounterTerrorist
+                //       but do it when the round starts, and not here to make it simpler
                 if (!ConVar.Find("mp_teammates_are_enemies")!.GetPrimitiveValue<bool>()) player.SwitchTeam(CsTeam.CounterTerrorist);
 
+                // Add the start parachute, display perks, reset variables
                 dzPlayer.Items |= DZPlayer.DZItems.StartParachute;
                 dzPlayer.perkGetTime = casual_mode ? DateTime.MinValue : DateTime.Now.AddSeconds(10);
                 if(player.Team != CsTeam.Spectator) startPerkMenu.Display(player, 10);
@@ -705,11 +746,14 @@ namespace DangerZonePlugin
             int people = 0;
             RegisterEventHandler<EventPlayerDeath>((@event, info) =>
             {
+                // Get alive players
                 List<CCSPlayerController> players = Utilities.GetPlayers().FindAll((player) => player.PawnIsAlive && player.PawnHealth > 0);
                 int alive = players.Count;
 
                 //Server.PrintToChatAll(@event.Userid.PlayerName + " died from " + @event.Attacker.PlayerName + ". Place: " + (alive));
 
+                // Move the money from the dead player to the killer
+                // TODO: make the dead player drop money instead of just moving it to the player
                 var attacker = @event.Attacker;
                 if (attacker != null && attacker.IsValid)
                 {
@@ -737,11 +781,11 @@ namespace DangerZonePlugin
 
                 dzPlayer3.Lose();
 
-                Server.PrintToChatAll((alive - 1) + " people left!");
+                Server.PrintToChatAll((alive - 1) + " people left!"); // say how many people are left
 
-                if (alive == 2)
+                if (alive == 2) // If there is 1 person alive (CLARIFY: why tf does it say 2 and not 1?) show the winner and terminate the round
                 {
-                    CCSPlayerController winner = players[0];
+                    CCSPlayerController winner = players[0]; // Winner
                     if (winner.UserId == @event.Userid.UserId) winner = players[1];
                     winner.Score = people;
                     winner.KillCount = 0;
@@ -763,6 +807,7 @@ namespace DangerZonePlugin
 
                     dzPlayer2.Win();
                 }
+                // For 2/3 player teams
                 if (!ConVar.Find("mp_teammates_are_enemies")!.GetPrimitiveValue<bool>())
                 {
                     var winTeam = -1;
@@ -805,24 +850,27 @@ namespace DangerZonePlugin
             });
             RegisterEventHandler<EventRoundStart>((@event, info) =>
             {
+                // Clear the fake entities, bump mines and weapon crates
                 fakeents.Clear();
                 bump_mines.Clear();
                 weapon_crates.Clear();
 
-                readyToSpawnBeams = true;
-                people = Utilities.GetPlayers().FindAll((player) => player.PawnIsAlive).Count;
+                readyToSpawnBeams = true; // tell the plugin that it is ready to spawn the zone
+                people = Utilities.GetPlayers().FindAll((player) => player.PawnIsAlive).Count; // get the number of players that are alive
 
-                if (IsWarmup) Server.PrintToChatAll("Warmup");
+                if (IsWarmup) Server.PrintToChatAll("Warmup"); // print to chat that the round is in warmup
 
+                // Calculate the warmup end time and start time
                 WarmupEnd = IsWarmup ? DateTime.Now.AddSeconds(gameRules != null ? Math.Min(gameRules.WarmupPeriodEnd - gameRules.WarmupPeriodStart, 100) : 120) : DateTime.Now.AddDays(1);
                 WarmupStartTime = gameRules!.WarmupPeriodEnd! - gameRules.WarmupPeriodStart;
 
+                // Set the danger zone distance and last danger zone wave
                 dangerZoneDist = 12000;
                 lastDangerZoneWave = 0;
 
                 if (!casual_mode)
                 {
-
+                    // Add a fade effect to the players
                     CEnvFade? fade = Utilities.CreateEntityByName<CEnvFade>("env_fade");
 
                     fade!.Spawnflags = 1;
@@ -845,27 +893,56 @@ namespace DangerZonePlugin
 
                     UpdPlayerMoney(dzPlayer, player.InGameMoneyServices!.Account);
 
+                    // Fix this!!!!
+                    // Set the player to the correct team in team mode
                     if (!IsWarmup && !ConVar.Find("mp_teammates_are_enemies")!.GetPrimitiveValue<bool>())
                     {
 
-                        int team = (int)Math.Floor((float)player_num / 3) + 3;
+                        int team = (int)Math.Floor((float)player_num / 3) + (byte)CsTeam.CounterTerrorist;
 
                         player.PrintToChat(team.ToString());
 
                         player.SwitchTeam((CsTeam)team);
 
                     }
-                    else player.SwitchTeam(CsTeam.CounterTerrorist);
+                    else player.SwitchTeam(CsTeam.CounterTerrorist); // Set the player to the Counter-Terrorist team if solo mode
 
-                    player_num++;
+                    player_num++; // add the player count for the team mode
 
                     //dzPlayer.freezeMsg = DateTime.Now.Add(TimeSpan.FromSeconds(10));
-                    dzPlayer.Items = DZPlayer.DZItems.None;
+                    dzPlayer.Items = DZPlayer.DZItems.None; // reset items
 
                     if (!casual_mode)
                     {
+                        // reset player pos
                         Vector position = Util.GetRandomPosition();
                         player.PlayerPawn.Value?.Teleport(position, null, new Vector(0, 0, -50));
+
+                        // reset drone pos
+                        Vector dronepos = Util.GetRandomPosition() - new Vector(0, 0, 50); // spawn the drone a lil bit below
+
+                        if (dzPlayer.drone != null && dzPlayer.drone.IsValid)
+                        {
+                            // If drone exists and is valid teleport it to the position.
+                            dzPlayer.drone.Teleport(dronepos);
+                        }
+                        else
+                        {
+
+                            // Make the drone and teleport it to the pos
+                            dzPlayer.drone = Utilities.CreateEntityByName<CDynamicProp>("prop_physics_override");
+                            dzPlayer.drone!.Render = Color.FromArgb(200, 255, 0, 0);
+
+
+                            dzPlayer.drone.SetModel("models/props_survival/drone/br_drone.vmdl");
+
+                            //dzPlayer.drone.ad("OnTakeDamage")
+
+
+                            dzPlayer.drone.DispatchSpawn();
+                            dzPlayer.drone.Teleport(dronepos);
+
+                        }
 
                     }
 
@@ -891,28 +968,33 @@ namespace DangerZonePlugin
 
                     }
 
-                    var weapon_pos = new List<(float, float, float)>();
-                    weapon_pos.Add((849, 4428, 823));
-                    weapon_pos.Add((1334, 2942, 935));
-                    weapon_pos.Add((1391, 2756, 935));
-                    weapon_pos.Add((1082, 2775, 639));
-                    weapon_pos.Add((1459, -409, 511));
-                    weapon_pos.Add((3643, 286, 454));
-                    weapon_pos.Add((-1910, 3957, 960));
-                    weapon_pos.Add((-3623, 3003, 1040));
-                    weapon_pos.Add((-3863, 4098, 1200));
-                    weapon_pos.Add((-5133, 3040, 1505));
-                    weapon_pos.Add((-3594, -125, 1034));
-                    weapon_pos.Add((-2443, -682, 720));
-                    weapon_pos.Add((-1241, -542, 1336));
-                    weapon_pos.Add((1098, -859, 703));
-                    weapon_pos.Add((1640, -44, 703));
-                    weapon_pos.Add((4672, 2385, 2273));
-                    weapon_pos.Add((4610, 3777, 1449));
-                    weapon_pos.Add((5552, 3525, 656));
-                    weapon_pos.Add((4803, 2751, 731));
-                    weapon_pos.Add((-1861, 1558, 1660));
+                    // Create the big weapon crates with weapons
+                    // TODO: Make it work with multiple maps, not just blacksite, and add more crates
+                    var weapon_pos = new List<(float, float, float)>
+                    {
+                        (849, 4428, 823),
+                        (1334, 2942, 935),
+                        (1391, 2756, 935),
+                        (1082, 2775, 639),
+                        (1459, -409, 511),
+                        (3643, 286, 454),
+                        (-1910, 3957, 960),
+                        (-3623, 3003, 1040),
+                        (-3863, 4098, 1200),
+                        (-5133, 3040, 1505),
+                        (-3594, -125, 1034),
+                        (-2443, -682, 720),
+                        (-1241, -542, 1336),
+                        (1098, -859, 703),
+                        (1640, -44, 703),
+                        (4672, 2385, 2273),
+                        (4610, 3777, 1449),
+                        (5552, 3525, 656),
+                        (4803, 2751, 731),
+                        (-1861, 1558, 1660)
+                    };
 
+                    // spawn the weapon crates with weapons
                     foreach (var pos in weapon_pos)
                     {
                         CPhysicsPropMultiplayer? prop = Utilities.CreateEntityByName<CPhysicsPropMultiplayer>("prop_physics_multiplayer");
@@ -930,6 +1012,7 @@ namespace DangerZonePlugin
 
                 return HookResult.Continue;
             });
+            // Register the player jump event handler for the exojump
             RegisterEventHandler<EventPlayerJump>((@event, info) => {
 
 
@@ -941,12 +1024,12 @@ namespace DangerZonePlugin
                 bool hasExoJump = dzPlayer.Items.HasFlag(DZPlayer.DZItems.ExoJump);
                 bool hasParachute = dzPlayer.Items.HasFlag(DZPlayer.DZItems.Parachute);
 
-                if (!hasExoJump) return HookResult.Continue;
+                if (!hasExoJump) return HookResult.Continue; // no exojump - return
 
-                if (dzPlayer.exojumpNextUse.CompareTo(DateTime.Now) < 0)
+                if (dzPlayer.exojumpNextUse.CompareTo(DateTime.Now) < 0) // if next use delay is over
                 {
                     dzPlayer.exojumpNextUse = DateTime.Now.AddSeconds(exojump_abc);
-                    AddTimer(0.15f, () =>
+                    AddTimer(0.15f, () => // add a 150 ms delay to the exojump
                     {
                         if (!player.Buttons.HasFlag(PlayerButtons.Jump))
                         {
@@ -969,22 +1052,24 @@ namespace DangerZonePlugin
 
                             vec = new Vector(playerPawn.AbsVelocity.X, playerPawn.AbsVelocity.Y, playerPawn.AbsVelocity.Z);
 
+                            // if the player is ducking, increase the speed, but not the height
                             vec *= player.Buttons.HasFlag(PlayerButtons.Duck) ? 1.05f : 1;
                             vec.Z += player.Buttons.HasFlag(PlayerButtons.Duck) ? 30 : 70;
 
                             playerPawn.Teleport(null, null, vec);
 
 
-                        }, (TimerFlags)3);
+                        },TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
 
                         AddTimer(0.5f, () => {
 
-                            thisTimer.Kill();
+                            thisTimer.Kill(); // remove the timer after half a second
 
                         });
 
                         //PlaySound("sounds/items/healthshot_success_01.vsnd", player.PlayerPawn.Value.AbsOrigin);
                         //player.ExecuteClientCommand($"play sounds/exojump{(player.Buttons.HasFlag(PlayerButtons.Duck) ? "_long" : "")}.vsnd");
+                        // play the exojump sound
                         player.PlayerPawn.Value!.EmitSound($"dangerzone.exojump{(player.Buttons.HasFlag(PlayerButtons.Duck) ? "_long" : "")}", volume: 10);
 
                     });
@@ -994,13 +1079,19 @@ namespace DangerZonePlugin
             }, HookMode.Post);
         }
 
+        /// <summary>
+        /// Register the plugin listeners.
+        /// </summary>
         void Listen()
         {
-            Random smokeRNG = new Random();
-            Dictionary<string, int> smokeDict = new Dictionary<string, int>();
+            // unused vars
+            // Random smokeRNG = new Random();
+            // Dictionary<string, int> smokeDict = new Dictionary<string, int>();
+
             RegisterListener<Listeners.OnEntitySpawned>(entity =>
             {
 
+                // Replace the flashbang projectile with a bump mine
                 if (entity.DesignerName == "flashbang_projectile")
                 {
                     CFlashbangProjectile decoy = new CFlashbangProjectile(entity.Handle);
@@ -1009,21 +1100,25 @@ namespace DangerZonePlugin
                     {
                         CPhysicsPropMultiplayer? prop = Utilities.CreateEntityByName<CPhysicsPropMultiplayer>("prop_physics_multiplayer");
 
-                        Vector or = new Vector(decoy!.AbsOrigin!.X, decoy.AbsOrigin.Y, decoy.AbsOrigin.Z);
+                        if(prop == null || !prop.IsValid) return; // oopsie i forgot to check if the prop is valid last time
+
+                        // get the flashbang pos and velocity and remove it
+                        Vector or = new Vector(decoy!.AbsOrigin!.X, decoy.AbsOrigin.Y, decoy.AbsOrigin.Z); 
                         Vector vel = new Vector(decoy.AbsVelocity.X / 1.5f, decoy.AbsVelocity.Y, decoy.AbsVelocity.Z / 1.5f);
+                        decoy.Remove();
 
                         //Server.PrintToChatAll($"{or.X} {or.Y} {or.Z} - {vel.X} {vel.Y} {vel.Z}");
 
-                        decoy.Remove();
 
                         prop!.SetModel("models/weapons/w_eq_bumpmine.vmdl");
                         prop.CBodyComponent!.SceneNode!.Owner!.Entity!.Flags = (uint)(prop.CBodyComponent!.SceneNode!.Owner!.Entity!.Flags & ~(1 << 2));
 
                         prop.Teleport(or + vel / 8, null, vel);
-                        prop.Spawnflags = 2;
+                        prop.Spawnflags = 2; 
                         prop.DispatchSpawn();
                         prop.Teleport(or + vel / 8, null, vel);
 
+                        // register the fake entity
                         var bump = new Bumpmine(prop) { AbsVelocity = vel };
                         fakeents.Add(bump);
                         bump_mines.Add(bump);
@@ -1032,7 +1127,8 @@ namespace DangerZonePlugin
                 }
 
             });
-
+            // No idea why it was there, so i commented it out
+            /*
             RegisterEventHandler<EventPlayerShoot>((ev, gei) =>
             {
                 if (ev.Userid == null || !ev.Userid.IsValid) return HookResult.Continue;
@@ -1044,7 +1140,7 @@ namespace DangerZonePlugin
 
                 return HookResult.Continue;
             });
-
+            */
 
             RegisterListener<Listeners.OnTick>(Tick);
         }

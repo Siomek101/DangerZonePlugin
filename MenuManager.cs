@@ -15,15 +15,17 @@ namespace DangerZonePlugin
 {
     public partial class DangerZone : BasePlugin
     {
+
+        /// <summary>
+        /// Menus
+        /// </summary>
         WasdMenu startPerkMenu, tabletMenu, droneMenu, buyMenu;
-        /*                            $"<br>{(buyID == 0 ? "> " : "")}Exojump" +
-                            $"<br>{(buyID == 1 ? "> " : "")}Parachute" +
-                            $"<br>{(buyID == 2 ? "> " : "")}Armor + Kevlar" +
-                            $"<br>{(buyID == 3 ? "> " : "")}Medi-Shot" +
-                            $"<br>{(buyID == 4 ? "> " : "")}Taser" +
-                            $"<br>{(buyID == 5 ? "> " : "")}Bonus Explore $";*/
+        /// <summary>
+        /// Creates the menus, this should be called in the OnLoad method.
+        /// </summary>
         public void CreateMenus()
         {
+            // Start perk menu
             startPerkMenu = new("Startowy bonus", this);
             startPerkMenu.AddItem("Exojump", StartPerkSelect);
             startPerkMenu.AddItem("Spadochron", StartPerkSelect);
@@ -32,14 +34,17 @@ namespace DangerZonePlugin
             startPerkMenu.AddItem("Zeus", StartPerkSelect);
             startPerkMenu.AddItem("Premia za eksploracje", StartPerkSelect);
 
+            // Tablet menu
             tabletMenu = new("Tablet", this);
             tabletMenu.AddItem("Dron", MainMenuSelect);
             tabletMenu.AddItem("Sklep", MainMenuSelect);
 
+            // Tablet menu > Drone
             droneMenu = new("Dron", this);
             droneMenu.PrevMenu = tabletMenu;
             droneMenu.AddItem("HP: 0", DisableOption.None);
 
+            // Tablet menu > Buy menu   
             buyMenu = new("Sklep", this);
             buyMenu.PrevMenu = tabletMenu;
             buyMenu.AddItem("[$2100] Pakiet mobilności", BuyMenuSelect);
@@ -50,13 +55,26 @@ namespace DangerZonePlugin
 
         }
 
+
+        /// <summary>
+        /// Buy menu select action, this is called when the player selects an item in the buy menu.
+        /// </summary>
+        /// <param name="controller">Set by MenuManager</param>
+        /// <param name="option">Set by MenuManager</param>
         private void BuyMenuSelect(CCSPlayerController controller, ItemOption option)
         {
+            // Dont close the menu after selecting an item
+            option.PostSelectAction = PostSelectAction.Nothing;
+
+            // Find the player and check if they are valid
             var dzPlayer = DZPlayer.FindByPlayerController(controller, [.. players]);
-            if (controller.PlayerPawn.Value == null || !controller.PlayerPawn.IsValid) return;
+            if (!dzPlayer.IsValid) return;
+            // Get their item services
             CCSPlayer_ItemServices services = new CCSPlayer_ItemServices(controller.PlayerPawn.Value!.ItemServices!.Handle);
             if (services == null) return;
-            switch (option.Text.Substring("[$xxxx] ".Length))
+
+            // Find the item in the buy menu, check if they have enough money and add the item to their inventory
+            switch (option.Text["[$xxxx] ".Length..])
             {
                 case "Pakiet mobilności":
 
@@ -120,6 +138,11 @@ namespace DangerZonePlugin
             controller.PrintToChat("Nie masz wystarczająco pieniędzy!");
         }
 
+        /// <summary>
+        /// Used when the player selects an item in the main menu of the tablet.
+        /// </summary>
+        /// <param name="controller">Set by MenuManager</param>
+        /// <param name="option">Set by MenuManager</param>
         private void MainMenuSelect(CCSPlayerController controller, ItemOption option)
         {
             var dzPlayer = DZPlayer.FindByPlayerController(controller, [.. players]);
@@ -136,6 +159,11 @@ namespace DangerZonePlugin
 
             }
         }
+        /// <summary>
+        /// Sets the perk for the player when they select it in the start perk menu.
+        /// </summary>
+        /// <param name="plCtrl">Set by MenuManager</param>
+        /// <param name="option">Set by MenuManager</param>
         void StartPerkSelect(CCSPlayerController plCtrl, ItemOption option)
         {
             option.PostSelectAction = PostSelectAction.Close;
