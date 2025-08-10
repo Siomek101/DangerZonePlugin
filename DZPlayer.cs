@@ -74,8 +74,19 @@ namespace DangerZonePlugin
         /// </summary>
         public bool IsValid
         {
-            get {
-                return Player != null && Player.IsValid && Player.Pawn != null && Player.Pawn.IsValid; 
+            get
+            {
+                return Player != null && Player.IsValid && Player.Pawn != null && Player.Pawn.IsValid && Player.PlayerPawn != null && Player.PlayerPawn.IsValid;
+            }
+        }
+        /// <summary>
+        /// Gets whether the player is alive.
+        /// </summary>
+        public bool IsAlive
+        {
+            get
+            {
+                return IsValid && Player.PawnIsAlive && Player.PlayerPawn.Value!.Health > 0;
             }
         }
 

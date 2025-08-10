@@ -171,100 +171,6 @@ namespace DangerZonePlugin
         }
 
         /// <summary>
-        /// Initializes the socket.io connection and sets up the event listeners.
-        /// </summary>
-        public async void IO()
-        {
-            // Connect to the socket.io server!
-            Socket = new SocketIOClient.SocketIO($"http://localhost:{WEBSITE_PORT}");
-
-            Socket.OnConnected += async (sender, e) =>
-            {
-                // Set the listeners for the socket events
-                Socket.On("buy", res =>
-                {
-                    var pin = res.GetValue<string>(); // Get the pin from the first argument
-                    var buy = res.GetValue<string>(1); // Get the buy item from the second argument
-
-                    var pl = players.Find((a) => a.SocketIOConnectionCode == pin); // Find the player by pin
-                    if (pl != null) // Check if the player exists
-                    {
-                        if (!pl.Player.PawnIsAlive || !toBuy.TryGetValue(buy, out var neededMoney)) // return if player is dead or item is not found 
-                        {
-                            return;
-                        }
-
-                        if (pl.Player!.InGameMoneyServices!.Account < neededMoney)
-                        {
-                            // Player does not have enough money
-                            // TODO: instead of ex. cz75, make a dictionary of names
-                            pl.Player!.PrintToChat($"Nie masz wystarczająco pieniędzy, żeby kupić {buy}!"); 
-                            return;
-                        }
-
-
-                        Server.NextFrame(() =>
-                        {
-
-                            // Remove the money from the player and update the socket
-                            pl.Player!.InGameMoneyServices!.Account -= neededMoney;
-                            Utilities.SetStateChanged(pl.Player!, "CCSPlayerController", "m_pInGameMoneyServices");
-                            UpdPlayerMoney(pl, pl.Player!.InGameMoneyServices.Account);
-
-                            switch (buy) // Check the buy item and give the player the item
-                            // "cz75", "deagle", "mac10", "famas", "ssg", "armor-helmet", "medishot", "mobility"
-                            {
-                                case "cz75": pl.Player!.GiveNamedItem(CsItem.CZ75); break;
-                                case "deagle": pl.Player!.GiveNamedItem(CsItem.Deagle); break;
-                                case "mac10": pl.Player!.GiveNamedItem(CsItem.Mac10); break;
-                                case "famas": pl.Player!.GiveNamedItem(CsItem.Famas); break;
-                                case "ssg": pl.Player!.GiveNamedItem(CsItem.SSG08); break;
-
-                                case "armor-helmet":
-                                    pl.Player!.PlayerPawn!.Value!.ArmorValue = 100; // Set the armor value to 100
-
-                                    // add helmet
-                                    CCSPlayer_ItemServices? services = new CCSPlayer_ItemServices(pl.Player!.PlayerPawn.Value!.ItemServices!.Handle);
-                                    services!.HasHelmet = true;
-                                    Utilities.SetStateChanged(pl.Player!.PlayerPawn.Value, "CCSPlayerPawn", "m_ArmorValue");
-                                    Utilities.SetStateChanged(pl.Player!.PlayerPawn.Value, "CBasePlayerPawn", "m_pItemServices");
-
-                                    break;
-                                case "medishot": pl.Player!.GiveNamedItem(CsItem.Healthshot); break;
-                                case "mobility":
-
-                                    // give 2 flashbangs (bumpmines), exojump and parachute
-                                    pl.Player!.GiveNamedItem(CsItem.Flashbang);
-                                    pl.Player!.GiveNamedItem(CsItem.Flashbang);
-                                    pl.Items |= DZPlayer.DZItems.ExoJump | DZPlayer.DZItems.Parachute;
-                                    break;
-                                case "drone":
-                                    // Set the drone health to 100 and give the player the drone item
-                                    pl.droneHealth = 100; 
-                                    pl.Items |= DZPlayer.DZItems.Drone;
-                                    break;
-                                default:
-                                    // Send a random error message to confuse the player, because why not?
-                                    pl.Player!.PrintToChat("Internal server error. Code: " + buy); 
-                                    break;
-
-                            }
-
-                        });
-
-                    }
-                });
-
-                // Send a secret message to the server, to tell it that we are connected and from cs
-                // TODO: make this better, add multiple server support
-                await Socket.EmitAsync("hi", "socket.io");
-
-            };
-            await Socket.ConnectAsync();
-
-        }
-
-        /// <summary>
         /// Sends the updated player money to the socket.io server.
         /// </summary>
         /// <param name="dzPlayer">Player</param>
@@ -302,12 +208,13 @@ namespace DangerZonePlugin
                 "props_survival/drone/br_drone.vmdl",
                 "props_survival/parachute/chute.vmdl",
                 "weapons/w_eq_bumpmine.vmdl",
+                "weapons/v_bumpmine.vmdl",
                 "props_survival/cases/case_light_weapon.vmdl",
                 "props_survival/cases/case_explosive.vmdl",
                 "dev/dev_cube.vmdl",
                 "zone_basic.vmdl",
+                
             };
-
             // add all the models to the precache list
             foreach (var str in precachecomp)
                 AddResource("models/" + str);
@@ -414,10 +321,12 @@ namespace DangerZonePlugin
             // Create the danger zone's damage check
             zoneDamagePlayer = AddTimer(0.8f, () =>
             {
-                foreach(var plCtrl in Utilities.GetPlayers())
+                if(IsWarmup) return; // if the game is in warmup, do not damage players
+                foreach (var plCtrl in Utilities.GetPlayers())
                 {
                     var dzPlayer = DZPlayer.FindByPlayerController(plCtrl, players.ToArray());
-                    dzPlayer.distFromDZ = dangerZoneDist - Util.CalculateDistanceNH(new Vector(randomizedpos[0], randomizedpos[1], 0), plCtrl.PlayerPawn.Value.AbsOrigin!);
+                    if (!dzPlayer.IsValid) continue; // check if the player is valid
+                    dzPlayer.distFromDZ = dangerZoneDist - Util.CalculateDistanceNH(new Vector(randomizedpos[0], randomizedpos[1], 0), plCtrl.PlayerPawn.Value!.AbsOrigin!);
                     if (dzPlayer.distFromDZ < 0)
                     {
                         plCtrl!.PlayerPawn.Value!.Health -= 3;
@@ -466,7 +375,7 @@ namespace DangerZonePlugin
 
                     DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
 
-                    if (!controller.PawnIsAlive) continue;
+                    if (!dzPlayer.IsAlive) continue;
 
                     controller!.InGameMoneyServices!.Account = controller.InGameMoneyServices.Account + 200;
                     Utilities.SetStateChanged(controller, "CCSPlayerController", "m_pInGameMoneyServices");
@@ -588,6 +497,12 @@ namespace DangerZonePlugin
         {
             var f = ct.GiveNamedItem<CFlashbang>("weapon_flashbang"); // give the player a flashbang item
 
+            
+            if(f == null || !f.IsValid) return; // check if the item is valid
+            
+            // nie działa, its joever
+            // test: set the model to bumpmine
+            //f.SetModel("models/weapons/w_eq_bumpmine.vmdl");
         }
 
 
@@ -639,7 +554,7 @@ namespace DangerZonePlugin
                     if (player == null || playerPawn == null) return HookResult.Continue;
                     DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(player, players.ToArray());
 
-
+                    player.CommitSuicide(true, true); // kill the player at the end of the round, to make it so he doesnt take damage from the danger zone
                 }
                 return HookResult.Continue;
             });
@@ -747,7 +662,7 @@ namespace DangerZonePlugin
             RegisterEventHandler<EventPlayerDeath>((@event, info) =>
             {
                 // Get alive players
-                List<CCSPlayerController> players = Utilities.GetPlayers().FindAll((player) => player.PawnIsAlive && player.PawnHealth > 0);
+                List<DZPlayer> players = this.players.FindAll((player) => player.IsAlive);
                 int alive = players.Count;
 
                 //Server.PrintToChatAll(@event.Userid.PlayerName + " died from " + @event.Attacker.PlayerName + ". Place: " + (alive));
@@ -785,8 +700,8 @@ namespace DangerZonePlugin
 
                 if (alive == 2) // If there is 1 person alive (CLARIFY: why tf does it say 2 and not 1?) show the winner and terminate the round
                 {
-                    CCSPlayerController winner = players[0]; // Winner
-                    if (winner.UserId == @event.Userid.UserId) winner = players[1];
+                    CCSPlayerController winner = players[0].Player; // Winner
+                    if (winner.UserId == @event.Userid.UserId) winner = players[1].Player;
                     winner.Score = people;
                     winner.KillCount = 0;
                     Server.PrintToChatAll(ChatColors.DarkRed + winner.PlayerName + ChatColors.Default + " Won! 1st place.");
@@ -811,9 +726,9 @@ namespace DangerZonePlugin
                 if (!ConVar.Find("mp_teammates_are_enemies")!.GetPrimitiveValue<bool>())
                 {
                     var winTeam = -1;
-                    foreach (var player in players)
+                    foreach (var dzPlayer4 in players)
                     {
-
+                        var player = dzPlayer4.Player;
                         if (player.UserId == @event.Userid.UserId) continue;
 
                         if (winTeam == -1)
@@ -835,10 +750,11 @@ namespace DangerZonePlugin
 
                         Server.PrintToChatAll("Team " + (winTeam - 1) + " won!");
 
-                        foreach (var player in players)
-                        {
-                            player.CommitSuicide(false, true);
-                        }
+                        // We do this already in the player death event.
+                        //foreach (var player in players)
+                        //{
+                        //    player.CommitSuicide(false, true);
+                        //}
                     }
                 }
 
