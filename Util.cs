@@ -158,15 +158,18 @@ namespace DangerZonePlugin
                 if (entity == null) return null;
                 entity.CBodyComponent!.SceneNode!.Owner!.Entity!.Flags &= unchecked((uint)~(1 << 2));
 
+                var fBefore = entity.Entity!.Flags + 0;
+                entity.Entity!.Flags = 2;
                 entity.AcceptInput("ChangeSubclass", null, null, itemDefIndex.ToString());
+                entity.Entity!.Flags = fBefore;
 
                 if (entity.AttributeManager?.Item != null)
                 {
                     entity.AttributeManager.Item.Initialized = true;
                     entity.AttributeManager.Item.ItemDefinitionIndex = itemDefIndex;
-                    entity.Clip1 = 5;          // clip
-                    entity.ReserveAmmo[0] = 10;
                 }
+
+                
 
                 entity.Teleport(location, null, null);
                 entity.DispatchSpawn();

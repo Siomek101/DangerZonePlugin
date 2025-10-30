@@ -20,8 +20,9 @@ namespace DangerZonePlugin
 
         // Constants
 
-        public const string WEBSITE = "http://srv2.scrooge2025.pl:8100";
-        public const string WEBSITE_PORT = "8100";
+        public const string WEBSITE = "http://srv.scrooge2025.pl:2060";
+        public const string WEBSITE_PORT = "2060";
+        public const int TEAMMODE_TEAMSIZE = 1; // 2 players per team
 
         const double normal_exojump = 0.7;
         double exojump_abc = normal_exojump;
@@ -94,8 +95,8 @@ namespace DangerZonePlugin
             { "ssg", 3750},
             { "armor-helmet", 1000},
             { "medishot", 500},
-            { "mobility", 2900},
-            { "drone", 3000},
+            { "mobility", 2100},
+            { "drone", 1900},
         };
         uint lastDangerZoneWave = 0;
         bool sentsocketdangerzone = false;

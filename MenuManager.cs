@@ -129,7 +129,7 @@ namespace DangerZonePlugin
                     Utilities.SetStateChanged(controller, "CCSPlayerController", "m_pInGameMoneyServices");
                     UpdPlayerMoney(dzPlayer, controller.InGameMoneyServices.Account);
 
-                    controller.GiveNamedItem(CsItem.Healthshot);
+                    controller.GiveNamedItem(CsItem.Zeus);
 
                     controller.PrintToChat("Zakupiono Zeusa!");
                     return;

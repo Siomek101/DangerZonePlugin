@@ -259,7 +259,7 @@ namespace DangerZonePlugin
 
                 foreach (var dzPl in players)
                 {
-                    if (dzPl.drone != null && dzPl.drone.IsValid && dzPl.drone.Index == prop.Index)
+                    if (dzPl.IsValid && dzPl.drone != null && dzPl.drone.IsValid && dzPl.drone.Index == prop.Index)
                     {
                         if (dzPl.Player.Index == attackPlayer.Controller.Value.Index) return HookResult.Continue;
                         if (dzPl.droneHealth <= 0) return HookResult.Continue;
@@ -322,7 +322,7 @@ namespace DangerZonePlugin
             zoneDamagePlayer = AddTimer(0.8f, () =>
             {
                 if(IsWarmup) return; // if the game is in warmup, do not damage players
-                foreach (var plCtrl in Utilities.GetPlayers())
+                foreach (var plCtrl in Utilities.GetPlayers().FindAll((pl) => pl.Team > CsTeam.Spectator && pl.PawnIsAlive))
                 {
                     var dzPlayer = DZPlayer.FindByPlayerController(plCtrl, players.ToArray());
                     if (!dzPlayer.IsValid) continue; // check if the player is valid
@@ -332,6 +332,8 @@ namespace DangerZonePlugin
                         plCtrl!.PlayerPawn.Value!.Health -= 3;
                         //PlaySound("sounds/player/player_damagebody_08.vsnd", plCtrl.PlayerPawn.Value.AbsOrigin);
                         plCtrl.ExecuteClientCommand($"play sounds/player/player_damagebody_0{Random.Shared.Next(4, 9)}.vsnd");
+                        plCtrl.PlayerPawn.Value!.EmitSound($"Player.DeathBodyArmor.Victim");
+                        
                         if (plCtrl!.PlayerPawn.Value!.Health <= 0)
                         {
                             plCtrl.CommitSuicide(true, true);
@@ -365,25 +367,6 @@ namespace DangerZonePlugin
 
             }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
 
-            // Create the money timer, which gives players $200 every 30 seconds if they are alive
-            moneyTimer = AddTimer(30, () => {
-
-                foreach (var controller in Utilities.GetPlayers())
-                {
-
-                    if (controller == null) continue;
-
-                    DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
-
-                    if (!dzPlayer.IsAlive) continue;
-
-                    controller!.InGameMoneyServices!.Account = controller.InGameMoneyServices.Account + 200;
-                    Utilities.SetStateChanged(controller, "CCSPlayerController", "m_pInGameMoneyServices");
-                    controller.PrintToChat($"\x04+$200 \x01- Bonus for living");
-                    UpdPlayerMoney(dzPlayer, controller.InGameMoneyServices.Account);
-                }
-
-            }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
         }
 
         /// <summary>
@@ -408,7 +391,7 @@ namespace DangerZonePlugin
                     if (weaponCrate == null || !weaponCrate.IsValid) return HookResult.Continue; // check if the weapon crate is valid and exists in the list
 
                     // get a random weapon or item from the weapon crate
-                    var ran = Random.Shared.Next(0, 6); 
+                    var ran = Random.Shared.Next(0, 5); 
                     var ran2 = Random.Shared.Next(0, 7);
 
                     if (!weaponCrate.Special) // check if the weapon is small or big
@@ -436,7 +419,7 @@ namespace DangerZonePlugin
                                 }
                                 break;
                             // money
-                            case 5: // idk why it was commented out, but it was
+                            /*case 5: // idk why it was commented out, but it was
                                 if (plCtrl.InGameMoneyServices == null )
                                 {
                                     break;
@@ -448,7 +431,7 @@ namespace DangerZonePlugin
                                 plCtrl.PrintToChat("You got $500!");
                                 UpdPlayerMoney(dzPlayer, plCtrl.InGameMoneyServices.Account);
 
-                                break;
+                                break;*/
                         }
                         dzPlayer.gotPistol = true;
                     }
@@ -462,14 +445,14 @@ namespace DangerZonePlugin
                             case 3: Util.SpawnWeapon("weapon_p90", weaponCrate.AbsOrigin); break;
                             case 4: Util.SpawnWeapon("weapon_mp9", weaponCrate.AbsOrigin); break;
                             case 5: Util.SpawnWeapon("weapon_negev", weaponCrate.AbsOrigin); break;
-                            case 6: // idk why it was commented out, but it was
+                            /*case 6: // idk why it was commented out, but it was
                                 plCtrl.InGameMoneyServices!.Account += 1000;
                                 plCtrl.PrintToChat("You got $1000!");
                                 Utilities.SetStateChanged(plCtrl, "CCSPlayerController", "m_pInGameMoneyServices");
 
                                 UpdPlayerMoney(dzPlayer, plCtrl.InGameMoneyServices.Account);
                                 break;
-                            
+                            */
 
                             default: Util.SpawnWeapon("weapon_m4a1", weaponCrate.AbsOrigin); break;
                         }
@@ -555,7 +538,9 @@ namespace DangerZonePlugin
                     DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(player, players.ToArray());
 
                     player.CommitSuicide(true, true); // kill the player at the end of the round, to make it so he doesnt take damage from the danger zone
+                    player.SwitchTeam(CsTeam.CounterTerrorist);
                 }
+                if(moneyTimer != null) moneyTimer.Kill(); // stop the money timer
                 return HookResult.Continue;
             });
             RegisterEventHandler<EventPlayerSpawn>((@event, info) =>
@@ -617,7 +602,7 @@ namespace DangerZonePlugin
                 // Add the start parachute, display perks, reset variables
                 dzPlayer.Items |= DZPlayer.DZItems.StartParachute;
                 dzPlayer.perkGetTime = casual_mode ? DateTime.MinValue : DateTime.Now.AddSeconds(10);
-                if(player.Team != CsTeam.Spectator) startPerkMenu.Display(player, 10);
+                if(player.Team != CsTeam.Spectator && player.PawnIsAlive) startPerkMenu.Display(player, 10);
                 dzPlayer.gotPerks = false;
                 if (casual_mode)
                 {
@@ -696,9 +681,9 @@ namespace DangerZonePlugin
 
                 dzPlayer3.Lose();
 
-                Server.PrintToChatAll((alive - 1) + " people left!"); // say how many people are left
+                if(alive != 0) Server.PrintToChatAll((alive) + $" {(alive == 1 ? "osoba pozostała" : "osób pozostało")}!"); // say how many people are left
 
-                if (alive == 2) // If there is 1 person alive (CLARIFY: why tf does it say 2 and not 1?) show the winner and terminate the round
+                if (alive == 1) // If there is 1 person alive (CLARIFY: why tf does it say 2 and not 1?) show the winner and terminate the round
                 {
                     CCSPlayerController winner = players[0].Player; // Winner
                     if (winner.UserId == @event.Userid.UserId) winner = players[1].Player;
@@ -723,7 +708,8 @@ namespace DangerZonePlugin
                     dzPlayer2.Win();
                 }
                 // For 2/3 player teams
-                if (!ConVar.Find("mp_teammates_are_enemies")!.GetPrimitiveValue<bool>())
+                // Remove for now
+                /*if (!ConVar.Find("mp_teammates_are_enemies")!.GetPrimitiveValue<bool>())
                 {
                     var winTeam = -1;
                     foreach (var dzPlayer4 in players)
@@ -756,7 +742,7 @@ namespace DangerZonePlugin
                         //    player.CommitSuicide(false, true);
                         //}
                     }
-                }
+                }*/
 
                 DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(attacker!, this.players.ToArray());
 
@@ -773,6 +759,26 @@ namespace DangerZonePlugin
 
                 readyToSpawnBeams = true; // tell the plugin that it is ready to spawn the zone
                 people = Utilities.GetPlayers().FindAll((player) => player.PawnIsAlive).Count; // get the number of players that are alive
+
+                // Create the money timer, which gives players $200 every 30 seconds if they are alive
+                moneyTimer = AddTimer(30, () => {
+
+                    foreach (var controller in Utilities.GetPlayers())
+                    {
+
+                        if (controller == null) continue;
+
+                        DZPlayer? dzPlayer = DZPlayer.FindByPlayerController(controller, players.ToArray());
+
+                        if (!dzPlayer.IsAlive) continue;
+
+                        controller!.InGameMoneyServices!.Account = controller.InGameMoneyServices.Account + 200;
+                        Utilities.SetStateChanged(controller, "CCSPlayerController", "m_pInGameMoneyServices");
+                        controller.PrintToChat($"\x04+$200 \x01- Bonus for living");
+                        UpdPlayerMoney(dzPlayer, controller.InGameMoneyServices.Account);
+                    }
+
+                }, CounterStrikeSharp.API.Modules.Timers.TimerFlags.REPEAT);
 
                 if (IsWarmup) Server.PrintToChatAll("Warmup"); // print to chat that the round is in warmup
 
@@ -813,15 +819,19 @@ namespace DangerZonePlugin
                     // Set the player to the correct team in team mode
                     if (!IsWarmup && !ConVar.Find("mp_teammates_are_enemies")!.GetPrimitiveValue<bool>())
                     {
+                        int cur = player_num + 1 - 1;
+                        AddTimer(1, () =>
+                        {
 
-                        int team = (int)Math.Floor((float)player_num / 3) + (byte)CsTeam.CounterTerrorist;
+                            int team = (int)Math.Floor((float)cur / TEAMMODE_TEAMSIZE) + (int)CsTeam.CounterTerrorist + 1;
 
-                        player.PrintToChat(team.ToString());
+                            player.PrintToChat(team.ToString());
 
-                        player.SwitchTeam((CsTeam)team);
+                            player.SwitchTeam((CsTeam)team);
+                        });
 
                     }
-                    else player.SwitchTeam(CsTeam.CounterTerrorist); // Set the player to the Counter-Terrorist team if solo mode
+                    player.SwitchTeam(CsTeam.CounterTerrorist); // Set the player to the Counter-Terrorist team if solo mode
 
                     player_num++; // add the player count for the team mode
 

@@ -179,7 +179,7 @@ namespace DangerZonePlugin
                     stuckPos = new Vector(AbsOrigin.X, AbsOrigin.Y, AbsOrigin.Z);
                     stuckRot = new QAngle(AbsRotation.X, AbsRotation.Y, AbsRotation.Z);
                     stuck = true;
-                    DangerZone.Instance!.AddTimer(0.1f, () =>
+                    DangerZone.Instance?.AddTimer(0.1f, () =>
                     {
                         IsActive = true; // Set the bumpmine as active after getting stuck
                     });

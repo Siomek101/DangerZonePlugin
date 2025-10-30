@@ -17,7 +17,7 @@ namespace DangerZonePlugin
         public async void IO()
         {
             // Connect to the socket.io server!
-            Socket = new SocketIOClient.SocketIO($"http://localhost:{WEBSITE_PORT}");
+            Socket = new SocketIOClient.SocketIO($"http://srv.scrooge2025.pl:{WEBSITE_PORT}");
 
             Socket.OnConnected += async (sender, e) =>
             {

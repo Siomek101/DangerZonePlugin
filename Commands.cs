@@ -40,8 +40,10 @@ namespace DangerZonePlugin
                 dzPlayer.SocketIOConnectionCode = info.ArgString;
                 controller.PrintToChat("Successfully set connection code!");
 
+                if (controller.InGameMoneyServices == null) return;
+
                 // Update Player Tablet
-                UpdPlayerMoney(dzPlayer, controller.InGameMoneyServices!.Account);
+                UpdPlayerMoney(dzPlayer, controller.InGameMoneyServices.Account);
 
             });
             // Swaps the sv_only_knife variable. UNUSED

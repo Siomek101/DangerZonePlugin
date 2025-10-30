@@ -48,7 +48,7 @@ namespace DangerZonePlugin
                         {
                             // if the player has a connection code, change the team to ct and respawn
                             plCtrl.ChangeTeam(CsTeam.CounterTerrorist); 
-                            plCtrl.Respawn();
+                            if(IsWarmup) plCtrl.Respawn();
 
                         });
                     else continue;
@@ -59,7 +59,8 @@ namespace DangerZonePlugin
                     var ab = new Vector(dzPlayer.drone.AbsOrigin!.X, dzPlayer.drone.AbsOrigin.Y, dzPlayer.drone.AbsOrigin.Z);
                     var vel = new Vector(0, 0, 0);
 
-                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Forward)) vel = Util.CalculatePositionInFront(Vector.Zero, plCtrl.PlayerPawn.Value!.V_angle, plCtrl.Buttons.HasFlag(PlayerButtons.Speed) ? 10 : 5, 0);
+                    if (plCtrl.Buttons.HasFlag(PlayerButtons.Forward)) 
+                        vel = Util.CalculatePositionInFront(Vector.Zero, plCtrl.PlayerPawn.Value!.V_angle, plCtrl.Buttons.HasFlag(PlayerButtons.Inspect) ? 10 : 5, 0);
                     if (plCtrl.Buttons.HasFlag(PlayerButtons.Duck)) vel.Add(vel + new Vector(0, 0, -3));
                     if (plCtrl.Buttons.HasFlag(PlayerButtons.Jump)) vel.Add(vel + new Vector(0, 0, 6));
                     //ab.Add(vel);
@@ -310,14 +311,14 @@ namespace DangerZonePlugin
 
             if (!casual_mode)
             {
-                lastDangerZoneWave += 3;
-                float abc = lastDangerZoneWave / 2000f;
-                float val = (float)Math.Abs(Math.Sin(abc * (Math.PI / 2)))
-                    + abc / 2; // do some math to get a value between 0 and 1, that increases with the wave number
+                lastDangerZoneWave += 1;
+                float wave = lastDangerZoneWave / 2000f;
+                float abc = wave * 6.3f;
+                float val = Math.Abs((float)Math.Sin((float)Math.Abs(Math.Sin(abc) + abc) / 2f))*abc/30; // do some math to get a value between 0 and 1, that increases with the wave number
                 if (!IsWarmup && lastDangerZoneWave % 2000 > 1000)
                 {
                     // move the danger zone
-                    dangerZoneDist -= (alive < 5 ? (alive < 4 ? (alive < 3 ? 0.4f : 0.3f) : 0.2f) : 0.1f) * (10 * val);
+                    dangerZoneDist -= (val);
                     if (!sentsocketdangerzone)
                     {
                         if (Socket != null && Socket.Connected)
